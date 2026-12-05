@@ -25,7 +25,7 @@ function farm(){
   return F;
 }
 function foodOn(){ const f = me && me.farm && me.farm.food; return f && f.until > Date.now() ? f : null; }
-function foodEff(k){ const f = foodOn(); return f && DISHES[f.id] ? (DISHES[f.id].eff[k] || 0) : 0; }
+function foodEff(k){ const f = foodOn(); return (f && DISHES[f.id] ? (DISHES[f.id].eff[k] || 0) : 0) + (typeof ballBuffEff === "function" ? ballBuffEff(k) : 0); }
 function farmReady(){ if (!me || !me.farm) return 0; const now = Date.now(); return (me.farm.plots || []).filter(p => p && p.end <= now).length; }
 function farmPlant(i, k){
   const F = farm(), S = SEEDS[k]; if (!S || F.plots[i]) return;

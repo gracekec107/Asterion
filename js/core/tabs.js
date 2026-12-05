@@ -2,10 +2,10 @@ const TAB_GROUPS = [
   { id:"me",     label:"나",     icon:"✦", tabs:[["room","개인실"],["pet","사역마"],["quest","과제"],["bag","가방"],["dex","도감"]] },
   { id:"campus", label:"학원",   icon:"◆", tabs:[["day","학원 지도"],["lecture","수업"],["garden","🌱 정원·부엌"],["shop","매점"],["craft","공방"]] },
   { id:"challenge", label:"도전", icon:"✧", tabs:[["raid","레이드"],["duo","인연의 미궁"],["tower","성좌의 탑"],["lab","⚗️ 금지된 실험실"],["race","🧹 비행 경주"],["contest","탑 대항전"]] },
-  { id:"event",  label:"이벤트", icon:"✺", tabs:[["fest","별똥별 축제"]] },
+  { id:"event",  label:"이벤트", icon:"✺", tabs:[["ball","❄️ 별빛 무도회"],["fest","별똥별 축제"]] },
   { id:"people", label:"사람들", icon:"❖", tabs:[["friends","친구"],["club","전투클럽"],["chat","채팅"],["board","게시판"],["roster","학생 명부"]] },
 ];
-function tabShown(id){ return true; }
+function tabShown(id){ if (id === "ball") return typeof ballVisible === "function" && !!me && ballVisible(); return true; }
 const lastTabOf = {};
 function groupOf(t){ return TAB_GROUPS.find(g => g.tabs.some(([id]) => id === t)) || TAB_GROUPS[0]; }
 function badgeOf(id){
@@ -16,6 +16,7 @@ function badgeOf(id){
   if (id === "contest") return pendingReward() ? 1 : 0;
   if (id === "raid") return raidClaimable().length;
   if (id === "duo") return duo ? duoIncoming().length : 0;
+  if (id === "ball") return typeof ballBadge === "function" ? ballBadge() : 0;
   if (id === "fest") return typeof fest !== "undefined" ? festClaimables().length : 0;
   if (id === "club") return typeof club !== "undefined" && club.mine && club.mine.leader === online.uid ? Object.keys(club.mine.reqs || {}).length : 0;
   if (id === "race") return typeof rc !== "undefined" ? raceBadge() : 0;
@@ -70,8 +71,9 @@ function render(){
   if (tab !== "race" && typeof rc !== "undefined" && rc.unsub && !rc.run) raceWatch(false);
   if (tab !== "lab" && typeof lab !== "undefined" && lab.unsub) labWatch(false);
   if ((tab !== "day" || mapSel !== "lake") && typeof fishT !== "undefined" && fishT.unsub) fishWatch(false);
+  if (tab !== "ball" && typeof ball !== "undefined" && ball.watching) ballWatch(false);
   if (tab !== "board" && typeof board !== "undefined" && (board.unsub || board.postUnsub)) boardStop();
-  v.innerHTML = (tab === "notice" || tab === "duo" ? "" : duoBanner()) + (tab === "notice" ? "" : noticeBanner()) + (tab === "chat" || tab === "notice" ? "" : tutBar()) + ({notice:noticeView, pet:petView, room:roomView, quest:questView, bag:bagView, dex:dexView, day:dayView, lecture:lectureView, contest:contestView, raid:raidView, duo:duoView, fest:festView, race:raceView, lab:labView, club:clubView, tower:towerView, garden:farmView, shop:shopView, craft:craftView, friends:friendsView, chat:chatView, board:boardView, roster:rosterView})[tab]();
+  v.innerHTML = (tab === "notice" || tab === "duo" ? "" : duoBanner()) + (tab === "notice" ? "" : noticeBanner()) + (typeof ballEnvBanner === "function" ? ballEnvBanner() : "") + (tab === "chat" || tab === "notice" ? "" : tutBar()) + ({notice:noticeView, pet:petView, room:roomView, quest:questView, bag:bagView, dex:dexView, day:dayView, lecture:lectureView, contest:contestView, raid:raidView, duo:duoView, fest:festView, ball:ballView, race:raceView, lab:labView, club:clubView, tower:towerView, garden:farmView, shop:shopView, craft:craftView, friends:friendsView, chat:chatView, board:boardView, roster:rosterView})[tab]();
   persistLocal();
   if (tab === "notice") renderMeta();
   if (tab === "chat"){

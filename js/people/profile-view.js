@@ -43,6 +43,7 @@ function profileHtml(P){
       ${(() => { const cl = self ? me.club : st.club; return cl && cl.name ? `<span class="chip clubchip" style="margin:0">${esc(cl.emblem || "⚔️")} ${esc(cl.name)}</span>` : ""; })()}
       ${!self && bondPts(st.id) ? bondChip(st.id) : ""}
       ${together ? `<span class="chip" style="margin:0">함께 돌파 ${together}번</span>` : ""}
+      ${typeof ballProfileChip === "function" ? ballProfileChip(self ? online.uid : st.id) : ""}
     </div>
     ${doing ? `<div class="muted" style="font-size:13px">${doing}</div>` : ""}
     ${tr ? `<div class="notice" style="color:var(--vellum)"><b style="color:var(--brass);font-weight:600">${traitLabel(fixTrait(st.trait))}</b>${awkOf(raw) ? ` <span class="awkstar">${"★".repeat(awkOf(raw))}</span> <span class="muted" style="font-size:12px">${AWAKEN_NAMES[awkOf(raw)]}</span>` : ""} <span class="muted">· ${traitDesc(fixTrait(st.trait), awkOf(raw))}</span></div>` : ""}

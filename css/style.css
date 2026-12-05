@@ -778,3 +778,32 @@ input, select, textarea{box-sizing:border-box}
 .dexcell b{font-weight:600}.dexcell span{font-size:11.5px}
 .dexcell.on{border-style:solid;border-color:var(--brass-deep);color:var(--vellum)}
 .dbook{padding:7px 10px;border:1px solid var(--ink-3);border-radius:var(--r);font-size:13px;background:var(--ink)}
+
+/* ---- ❄️ 겨울 별빛 무도회 ---- */
+.ballhero{border-top:2px solid #cfe0ff;background:radial-gradient(120% 140% at 100% 0%, #1f2a4a 0%, var(--ink-2) 62%)}
+:root[data-theme="light"] .ballhero{background:radial-gradient(120% 140% at 100% 0%,#dde8f8 0%,var(--ink-2) 60%)}
+.ballsongs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.ballsong{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--ink-3);border-radius:var(--r);background:rgba(255,255,255,.02)}
+.ballsong .btn{margin-top:auto}
+.balltbl{display:grid;grid-template-columns:1.6fr 1fr 1fr .6fr;gap:4px 10px;font-size:13px;align-items:center}
+.balltbl > .muted{font-size:11.5px}
+.ballfriends{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow:auto}
+.ballrank{padding:3px 6px;border-radius:var(--r)}
+.ballrank.mine{background:rgba(201,162,74,.12)}
+.ballrain{width:100%;height:auto;max-height:170px;border-radius:var(--r);background:#0d0b24;image-rendering:auto}
+.ballcor{font-size:12.5px;margin:0}
+.ballenvbar{border-color:var(--brass)}
+.ballenv{max-width:560px;margin:12px auto 0;width:100%}
+.ballenvelope{font-size:72px;text-align:center;cursor:pointer;animation:ballfloat 2.4s ease-in-out infinite;user-select:none}
+@keyframes ballfloat{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-6px) rotate(3deg)}}
+.ballletter{gap:10px;line-height:1.7;font-family:var(--f-display)}
+.ballletter .btn{font-family:var(--f-body)}
+/* 춤 화면 */
+body.bglock{overflow:hidden}
+.bgwrap{position:fixed;inset:0;z-index:300;background:rgba(6,5,16,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;color:#efe8f8}
+.bghead{width:min(440px,calc(100vw - 16px));display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bgscore{font-size:20px;color:#ffd56b;font-variant-numeric:tabular-nums}
+.bgwrap canvas{border-radius:10px;touch-action:none;box-shadow:0 0 0 1px rgba(207,224,255,.15),0 10px 40px rgba(0,0,0,.5)}
+.bgfoot{font-size:12px}
+.bgres{width:min(420px,calc(100vw - 24px));color:var(--vellum)}
+.bggrade{font-family:var(--f-display);font-size:44px;color:#cfe0ff;line-height:1}

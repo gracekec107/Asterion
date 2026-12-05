@@ -239,6 +239,14 @@ function dormDrawWall(it){
     const cu = (u0 + u1) / 2, cz = (F.z0 + F.z1) / 2;
     dWallQuad(side, u0 + .1, u1 - .1, F.z0, F.z1, (u, z) => { const r = Math.hypot((u - cu) * 12, z - cz); if (r > 5.5) return null; if (r > 4.6) return pl.rim;
       if ((Math.abs((u - cu) * 12) < .6 && z > cz && z < cz + 3.6) || (Math.abs(z - cz) < .6 && (u - cu) * 12 > 0 && (u - cu) * 12 < 2.6)) return DV.OL; return pl.face; });
+  } else if (sh === "ball_wreath"){
+    const cu = (u0 + u1) / 2, cz = (F.z0 + F.z1) / 2;
+    dWallQuad(side, u0, u1, F.z0, F.z1, (u, z) => { const du = (u - cu) * 12, dz = z - cz, r = Math.hypot(du, dz);
+      if (dz < -4 && Math.abs(du) < 1.6 && dz > -8) return Math.abs(du) < .6 ? "#e0503a" : "#c23a30";          // 리본 꼬리
+      if (r > 6.6 || r < 3.4) return null;
+      if (dz < -5.2 && Math.abs(du) < 2.6) return "#e0503a";                                                    // 리본
+      const h = dhs(Math.round(du * 2), Math.round(dz * 2)); if (h > .9) return "#f2f4ff"; if (h > .82) return "#e05a5a";
+      return r > 5.4 ? "#3f7a5a" : h > .4 ? "#5a9a6e" : "#4a8a60"; });
   } else if (sh === "flag"){
     const cu = (u0 + u1) / 2;
     dWallQuad(side, u0 + .1, u1 - .1, F.z0, F.z1, (u, z) => { const du = Math.abs((u - cu) * 12); if (z < F.z0 + 2.5 && du > z - F.z0 - .5) return null;
@@ -369,6 +377,37 @@ function dormDrawFloor(it){
       const c = dP(cx, cy, 13); dctx.fillStyle = "rgba(190,150,255,0.2)"; dctx.beginPath(); dctx.arc(c[0], c[1], 11, 0, 7); dctx.fill();
       for (let j = -8; j <= 8; j++){ const w = 4 - Math.abs(j) / 2; for (let i = -Math.floor(w); i <= Math.floor(w); i++) dpx(Math.round(c[0]) + i, Math.round(c[1]) + j, i === -Math.floor(w) || i === Math.floor(w) ? "#6b4cc2" : (i < 0 ? "#c9a8ff" : "#9a78e6")); }
       break; }
+    case "ball_chandelier": {
+      dLine(dP(cx, cy, 56), dP(cx, cy, 42), "#a8893e");
+      const g = dP(cx, cy, 38); dctx.fillStyle = "rgba(255,230,160,0.18)"; dctx.beginPath(); dctx.arc(g[0], g[1] + 4, 15, 0, 7); dctx.fill();
+      dBox(cx - .3, cy - .3, 38, cx + .3, cy + .3, 40, "#ffe08a", "#f5c542", "#d9a82a");
+      dBox(cx - .1, cy - .1, 40, cx + .1, cy + .1, 42, "#ffe08a", "#f5c542", "#d9a82a", false);
+      [[-.24, -.24], [.24, -.24], [-.24, .24], [.24, .24]].forEach(([a, b]) => { dBox(cx + a - .04, cy + b - .04, 40, cx + a + .04, cy + b + .04, 43, "#fff8e8", "#f2e6cc", "#d8c8a8", false);
+        const f = dP(cx + a, cy + b, 45); dpx(Math.round(f[0]), Math.round(f[1]), "#ffd56b"); dpx(Math.round(f[0]), Math.round(f[1]) - 1, "#fff3c4"); });
+      for (let k = 0; k < 7; k++){ const a = k / 7 * Math.PI * 2, p = dP(cx + Math.cos(a) * .28, cy + Math.sin(a) * .28, 35); dpx(Math.round(p[0]), Math.round(p[1]), "#cfe0ff"); dpx(Math.round(p[0]), Math.round(p[1]) + 1, "#ffffff"); }
+      break; }
+    case "ball_candle": {
+      dBox(cx - .2, cy - .2, 0, cx + .2, cy + .2, 2, "#f5c542", "#d9a82a", "#b8862a");
+      dLine(dP(cx, cy, 2), dP(cx, cy, 20), "#c9a03a");
+      dLine(dP(cx - .3, cy + .3, 20), dP(cx + .3, cy - .3, 20), "#c9a03a");
+      [[-.3, .3, 20], [0, 0, 23], [.3, -.3, 20]].forEach(([a, b, z]) => { dBox(cx + a - .05, cy + b - .05, z, cx + a + .05, cy + b + .05, z + 5, "#fff8e8", "#f2e6cc", "#d8c8a8", false);
+        const f = dP(cx + a, cy + b, z + 7); dpx(Math.round(f[0]), Math.round(f[1]), "#ffd56b"); dpx(Math.round(f[0]), Math.round(f[1]) - 1, "#fff3c4");
+        dctx.fillStyle = "rgba(255,220,140,0.14)"; dctx.beginPath(); dctx.arc(f[0], f[1], 6, 0, 7); dctx.fill(); });
+      break; }
+    case "ball_piano": {
+      const legs = rot ? [[x0 + .1, y0 + .1], [x0 + .1, y1 - .2], [x1 - .2, (y0 + y1) / 2]] : [[x0 + .1, y0 + .1], [x1 - .2, y0 + .1], [(x0 + x1) / 2, y1 - .2]];
+      legs.forEach(([a, b]) => dBox(a, b, 0, a + .1, b + .1, 9, "#bfe3f2", "#9fcde3", "#7fb3cc", false));
+      dBox(x0, y0, 9, x1, y1, 17, "#e9f7fc", "#c9e8f4", "#a9d4e8");
+      // 건반: 앞쪽 가장자리에 흰 건반과 검은 건반
+      const n = 14; for (let k = 0; k < n; k++){ const t = (k + .5) / n, p = rot ? dP(x1, y0 + t * (y1 - y0), 13) : dP(x0 + t * (x1 - x0), y1, 13);
+        dpx(Math.round(p[0]), Math.round(p[1]), "#ffffff"); if (k % 7 !== 2 && k % 7 !== 6) dpx(Math.round(p[0]), Math.round(p[1]) - 1, "#3b4a66"); }
+      // 반쯤 열린 뚜껑
+      const lid = rot ? [dP(x0, y0, 17), dP(x0, y1, 17), dP(x0 + .45, y1, 27), dP(x0 + .45, y0, 27)] : [dP(x0, y0, 17), dP(x1, y0, 17), dP(x1, y0 + .45, 27), dP(x0, y0 + .45, 27)];
+      dFill(lid, (i, j) => dhs(Math.round(i / 3), Math.round(j / 3)) > .8 ? "#e9f7fc" : "#a9d4e8");
+      lid.forEach((a, k) => dLine(a, lid[(k + 1) % 4], "#6f9fbf"));
+      const st = rot ? [dP(x0 + .45, (y0 + y1) / 2, 17), dP(x0 + .45, (y0 + y1) / 2, 27)] : [dP((x0 + x1) / 2, y0 + .45, 17), dP((x0 + x1) / 2, y0 + .45, 27)]; dLine(st[0], st[1], "#6f9fbf");
+      for (let k = 0; k < 6; k++){ const p = dP(x0 + dhs(k, 1) * (x1 - x0), y0 + dhs(1, k) * (y1 - y0), 18 + dhs(k, k) * 6); dpx(Math.round(p[0]), Math.round(p[1]), "#ffffff"); }
+      break; }
     case "trophy": {
       dBox(cx - .25, cy - .25, 0, cx + .25, cy + .25, 6, "#4a3d66", "#3b3052", "#2c2440");
       dBox(cx - .06, cy - .06, 6, cx + .06, cy + .06, 10, "#d9b46a", "#c9a85a", "#a8893e");
@@ -479,8 +518,9 @@ function dshopPick(list, n, seed){ const a = list.slice(); for (let i = a.length
 function dshopStock(){
   const wk = dshopWeek(), mon = new Date(Date.now() + KST).getUTCMonth() + 1;
   const regular = dshopPick(FURN_ORDER.filter(id => FURN[id].src === "shop"), DSHOP_N, wk);
-  const limPool = FURN_ORDER.filter(id => FURN[id].src === "limited" && (mon === 12 || mon === 1));   // 첫눈 세트는 12~1월에만
-  return { wk, regular, limited:dshopPick(limPool, DSHOP_LIM, wk + 99) };
+  const limPool = FURN_ORDER.filter(id => FURN[id].src === "limited" && !FURN[id].ball && (mon === 12 || mon === 1));   // 첫눈 세트는 12~1월에만
+  const extra = typeof ballShopExtra === "function" ? ballShopExtra() : [];   // 별빛 무도회 주간 한정
+  return { wk, regular, limited:[...extra, ...dshopPick(limPool, DSHOP_LIM, wk + 99)] };
 }
 function dormBuy(id){
   const F = FURN[id], st = dshopStock(), R = myRoom();
@@ -505,7 +545,7 @@ function dshopHtml(){
 }
 function dexHtml(){
   const R = myRoom(), have = FURN_ORDER.filter(id => R.seen[id]).length, pct = Math.round(have / FURN_ORDER.length * 100);
-  const how = id => { const F = FURN[id]; return F.src === "make" ? "가구 만들기" : F.src === "shop" ? "주말 가구점" : F.src === "limited" ? `주말 가구점 · ${DSETS.snow.theme}` : `기념품 · ${F.keep}`; };
+  const how = id => { const F = FURN[id]; return F.src === "make" ? "가구 만들기" : F.src === "shop" ? "주말 가구점" : F.src === "limited" ? `주말 가구점 · ${F.ball ? "별빛 무도회 주간" : DSETS.snow.theme}` : F.src === "event" ? `이벤트 · ${F.ev}` : `기념품 · ${F.keep}`; };
   const group = (title, ids) => `<span class="label">${title}</span><div class="dormdex">${ids.map(id => `<div class="dexcell${R.seen[id] ? " on" : ""}"><b>${R.seen[id] ? FURN[id].name : "???"}</b><span>${how(id)}</span></div>`).join("")}</div>`;
   return `<div class="stack" style="gap:8px">
     <div class="row" style="justify-content:space-between;font-size:12.5px"><span>가구 도감 <b class="num" style="color:var(--brass)">${have}</b> / ${FURN_ORDER.length}</span><span class="muted">${pct}%</span></div>
@@ -515,6 +555,7 @@ function dexHtml(){
     ${Object.entries(DSETS).map(([k, S]) => group(`${S.name} 세트${S.theme ? ` · ${S.theme}` : ""}`, dormSetPieces(k))).join("")}
     ${group("가구점 특별 가구", FURN_ORDER.filter(id => !FURN[id].set && (FURN[id].src === "shop" || FURN[id].src === "limited")))}
     ${group("기념품", FURN_ORDER.filter(id => FURN[id].src === "keep"))}
+    ${FURN_ORDER.some(id => FURN[id].src === "event") ? group("이벤트 가구", FURN_ORDER.filter(id => FURN[id].src === "event")) : ""}
   </div>`;
 }
 

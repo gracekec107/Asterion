@@ -103,6 +103,7 @@ function renderMeta(){
   if (me && me.task) html += `<span>${ACTS[me.task.id].name} <b class="num" id="mtask">${taskDone()?"완료":fmtLeft(me.task.end-Date.now())}</b></span>`;
   if (me) html += `<span>${today()}일차</span><span>금화 <b class="num">${me.gold}</b></span>`;
   if (me && typeof foodOn === "function" && foodOn()){ const fo = foodOn(), D = DISHES[fo.id]; if (D) html += `<span class="buffchip" title="${D.name} · ${D.d}">${D.ic} <b class="num">${fmtLeftLong(fo.until - Date.now())}</b></span>`; }
+  if (me && typeof ballBuff === "function" && ballBuff()){ const bb = ballBuff(); html += `<span class="buffchip" title="연회 요리 · ${bb.t}">${bb.ic || "🍽️"} <b class="num">${fmtLeftLong(bb.until - Date.now())}</b></span>`; }
   if (me) for (const k in BUFFS) if (buffOn(k)) html += `<span class="buffchip" title="${BUFFS[k].name} · ${BUFFS[k].eff}">${BUFFS[k].icon} <b class="num">${fmtLeftLong(buffLeft(k))}</b></span>`;
   html = `<div class="minfo">${html}</div><div class="mbtns">`;
   if (me && online.uid) html += `<button class="nbell" data-notice="open" aria-label="공지">📢 공지${unreadNotices().length ? `<span class="badge num">${unreadNotices().length}</span>` : ""}</button>`;

@@ -129,6 +129,105 @@ service cloud.firestore {
       }
     }
 
+    // ── 겨울 별빛 무도회 (balls/{무도회 ID}) ──
+    // 진짜 무도회(ball2026)는 12월 14일 0시(한국 시간)가 지나면 점수·파트너·코사지·요리를 더 쓸 수 없어요. (테스트용 무도회는 언제나)
+    function ballOpen(bid) { return bid != 'ball2026' || request.time < timestamp.value(1797174000000); }
+    function dayOf(id) { return id.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_' + request.auth.uid + '$'); }
+    function pairOf(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    // 파트너는 비어 있을 때 한 번만, 그 두 사람의 짝 문서가 있을 때만 적을 수 있어요
+    function partnerOk(bid, uid, old) {
+      let np = request.resource.data.get('partner', '');
+      return np == old || (old == '' && np is string && np != uid && existsAfter(/databases/$(database)/documents/balls/$(bid)/pairs/$(pairOf(uid, np))));
+    }
+    function scoresOk() {
+      let b = request.resource.data.get('best', {});
+      return b.get('w', 0) <= 400000 && b.get('p', 0) <= 400000 && b.get('s', 0) <= 400000 && request.resource.data.get('solo', 0) <= 1200000;
+    }
+    function pairOther(u) { return u[0] == request.auth.uid ? u[1] : u[0]; }
+    function corOk(bid, uid) {
+      let cid = request.resource.data.lastCor;
+      return cid is string && dayOf(cid)
+        && !exists(/databases/$(database)/documents/balls/$(bid)/cor/$(cid))
+        && getAfter(/databases/$(database)/documents/balls/$(bid)/cor/$(cid)).data.to == uid;
+    }
+    function pairCreateOk(bid, pid) {
+      let u = request.resource.data.u;
+      let o = pairOther(u);
+      return u is list && u.size() == 2 && u[0] < u[1] && request.auth.uid in u && pid == u[0] + '_' + u[1]
+        && request.resource.data.m.keys().hasOnly([request.auth.uid])
+        && get(/databases/$(database)/documents/balls/$(bid)/req/$(o)).data.to == request.auth.uid
+        && getAfter(/databases/$(database)/documents/balls/$(bid)/p/$(request.auth.uid)).data.partner == o
+        && (!exists(/databases/$(database)/documents/balls/$(bid)/p/$(o)) || get(/databases/$(database)/documents/balls/$(bid)/p/$(o)).data.get('partner', '') == '');
+    }
+    match /balls/{bid} {
+      allow read: if signedIn();
+      // 일곱째 밤 왈츠 인원: 내 seventh 문서를 처음 만들 때 1씩만 늘릴 수 있어요
+      allow create, update: if signedIn() && request.resource.data.keys().hasOnly(['seventh'])
+        && request.resource.data.seventh == (resource == null ? 0 : resource.data.get('seventh', 0)) + 1
+        && !exists(/databases/$(database)/documents/balls/$(bid)/seventh/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/balls/$(bid)/seventh/$(request.auth.uid));
+      allow delete: if isAdmin();
+      match /seventh/{uid} {
+        allow read: if signedIn();
+        allow create: if isMe(uid) && ballOpen(bid);
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+      // 학생 기록: 내 것은 나만 (코사지 수는 못 바꿔요). 다른 학생은 코사지 수만 1 늘릴 수 있어요 (코사지 문서와 함께)
+      match /p/{uid} {
+        allow read: if signedIn();
+        allow create: if (isMe(uid) && uid != 'staff' && ballOpen(bid) && !request.resource.data.keys().hasAny(['cor', 'lastCor']) && partnerOk(bid, uid, '') && scoresOk())
+          || (signedIn() && !isMe(uid) && ballOpen(bid) && request.resource.data.keys().hasOnly(['cor', 'lastCor']) && request.resource.data.cor == 1 && corOk(bid, uid));
+        allow update: if (isMe(uid) && ballOpen(bid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['cor', 'lastCor']) && partnerOk(bid, uid, resource.data.get('partner', '')) && scoresOk())
+          || (signedIn() && !isMe(uid) && ballOpen(bid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cor', 'lastCor'])
+              && request.resource.data.cor == resource.data.get('cor', 0) + 1 && corOk(bid, uid));
+        allow delete: if isAdmin();
+      }
+      // 파트너 신청: 문서 이름 = 보낸 사람 (한 사람당 하나). 보낸 사람·받은 사람이 지울 수 있어요
+      match /req/{from} {
+        allow read: if signedIn();
+        allow create, update: if isMe(from) && ballOpen(bid) && request.resource.data.to is string && request.resource.data.to != from;
+        allow delete: if isMe(from) || isAdmin() || (signedIn() && resource.data.to == request.auth.uid);
+      }
+      // 짝 문서: 받은 사람이 수락하면서 만든다. 두 사람은 자기 칸(m.내UID)·합계만 고칠 수 있어요
+      match /pairs/{pid} {
+        allow read: if signedIn();
+        allow create: if signedIn() && ballOpen(bid) && pairCreateOk(bid, pid);
+        allow update: if signedIn() && ballOpen(bid) && request.auth.uid in resource.data.u
+          && request.resource.data.u == resource.data.u && request.resource.data.n == resource.data.n && request.resource.data.h == resource.data.h
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['m', 'total', 'at'])
+          && request.resource.data.m.get(pairOther(resource.data.u), null) == resource.data.m.get(pairOther(resource.data.u), null)
+          && request.resource.data.total is number && request.resource.data.total <= 3000000;
+        allow delete: if isAdmin();
+      }
+      // 코사지: '날짜_보낸 사람' 이름으로 하루 하나
+      match /cor/{cid} {
+        allow read: if signedIn();
+        allow create: if signedIn() && ballOpen(bid) && dayOf(cid) && request.resource.data.from == request.auth.uid
+          && request.resource.data.to is string && request.resource.data.to != request.auth.uid;
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+      // 연회 테이블: 올린 사람 이름으로만. 다른 학생은 먹은 수만 1 늘릴 수 있어요 (먹기 문서와 함께, 남은 만큼만)
+      match /table/{tid} {
+        allow read: if signedIn();
+        allow create: if signedIn() && ballOpen(bid) && request.resource.data.by == request.auth.uid && request.resource.data.eaten == 0
+          && request.resource.data.serv is int && request.resource.data.serv >= 1 && request.resource.data.serv <= 10;
+        allow update: if signedIn() && ballOpen(bid) && resource.data.by != request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['eaten', 'lastEat'])
+          && request.resource.data.eaten == resource.data.get('eaten', 0) + 1 && request.resource.data.eaten <= resource.data.serv
+          && request.resource.data.lastEat is string && dayOf(request.resource.data.lastEat)
+          && !exists(/databases/$(database)/documents/balls/$(bid)/eat/$(request.resource.data.lastEat))
+          && getAfter(/databases/$(database)/documents/balls/$(bid)/eat/$(request.resource.data.lastEat)).data.t == tid;
+        allow delete: if isAdmin() || (signedIn() && resource.data.by == request.auth.uid);
+      }
+      match /eat/{eid} {
+        allow read: if signedIn();
+        allow create: if signedIn() && ballOpen(bid) && dayOf(eid) && request.resource.data.by == request.auth.uid;
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+    }
     // ── 함께 쓰는 기능 ──
     // (Firestore는 겹치는 규칙을 '또는'으로 합치므로, 모든 문서를 여는 규칙 대신 컬렉션을 하나씩 열어요)
     // 채팅: 방 문서는 로그인한 학생 모두, 메시지는 '내 이름'으로만 새로 쓸 수 있어요 (지우기는 예전처럼 정리용으로 허용)
