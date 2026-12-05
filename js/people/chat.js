@@ -422,7 +422,7 @@ function convHeadHtml(){
       return `<div class="row" style="gap:10px;align-items:center;flex-wrap:nowrap;min-width:0">${avatar(st, 34)}<div style="min-width:0"><div class="ctitle2">${esc(st.name)} 님의 문의</div>
         <div class="muted" style="font-size:12px">운영진 문의함 · 답장은 '운영진' 이름으로 가요 · 실제로 답한 운영자는 운영자에게만 보여요</div></div></div>`; }
     return `<div class="row" style="gap:10px;align-items:center;flex-wrap:nowrap;min-width:0">${avatar(STAFF_PERSON, 34)}<div style="min-width:0"><div class="ctitle2">${STAFF_NAME} <span class="chip staffchip">공식</span></div>
-      <div class="muted" style="font-size:12px">아스테리온 운영진에게 보내는 1:1 문의 · 운영자가 확인하고 답해 드려요</div></div></div>`;
+      <div class="muted" style="font-size:12px">아스테리온 운영진에게 보내는 1:1 문의 · 운영자가 확인하고 답해 드려요 · 게임 밖 문의: <a href="${STAFF_LINK}" target="_blank" rel="noopener" style="color:var(--brass)">${STAFF_LINK.replace(/^https?:\/\//, "")}</a></div></div></div>`;
   }
   if (o.kind === "open"){ const r = curOpen(); if (!r) return "";
     const mine = r.createdBy === online.uid, maker = personOf(r.createdBy, { name:r.creatorName, house:r.creatorHouse });

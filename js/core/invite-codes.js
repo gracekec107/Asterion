@@ -177,6 +177,7 @@ function loginView(){
         <button class="btn primary" type="submit" ${login.busy?"disabled":""}>${login.busy ? "잠시만요…" : su ? "가입하고 입학하기" : "로그인"}</button>
       </form>
       ${!su ? `<button type="button" class="linkbtn" data-reset-pw="1" style="align-self:center">비밀번호를 잊었어요</button>` : ""}
+      <p class="muted" style="margin:0;font-size:12.5px;text-align:center">로그인이나 입학에 문제가 있나요? <a href="${STAFF_LINK}" target="_blank" rel="noopener" style="color:var(--brass)">운영진에게 문의하기 ↗</a></p>
     </div>
   </section>`;
 }
