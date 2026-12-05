@@ -265,7 +265,7 @@ function rosterView(){
       <div class="tbl"><table><thead><tr><th>순위</th><th>이름</th><th>탑</th><th>운명의 성좌</th><th style="text-align:right">클래스 · 레벨</th><th></th></tr></thead><tbody>
       ${all.map((s,i)=>{ const h=HOUSES[s.house]; return `<tr class="${s.self?"me":""}">
         <td class="num">${i+1}</td>
-        <td><span class="row plink" style="gap:8px;align-items:center;flex-wrap:nowrap"${pAttr(s.self ? online.uid : s.id)}>${avatar(s, 28)}<span>${s.title && titleById(s.title) ? `<span class="worn sm">「${titleLabel(s.title, s.house)}」</span>` : ""}${esc(s.name)}${s.self?'<span class="chip">나</span>':online.peers.has(s.id)?'<span class="chip on">접속 중</span>':""}${!s.self && relOf(s.id) && relOf(s.id).status==="accepted" ? '<span class="chip fr">친구</span>' : ""}</span></span></td>
+        <td><span class="row plink" style="gap:8px;align-items:center;flex-wrap:nowrap"${pAttr(s.self ? online.uid : s.id)}>${avatar(s, 28)}<span>${s.title && titleById(s.title) ? `<span class="worn sm">「${titleLabel(s.title, s.house)}」</span>` : ""}${esc(s.name)}${s.self?'<span class="chip">나</span>':""}${!s.self && relOf(s.id) && relOf(s.id).status==="accepted" ? '<span class="chip fr">친구</span>' : ""}</span></span></td>
         <td><span class="sigil" style="--hc:${h.color}"></span>${h.name}</td>
         <td>${TRAITS[fixTrait(s.trait)] ? TRAITS[fixTrait(s.trait)].sym + " " + TRAITS[fixTrait(s.trait)].name : "—"}</td>
         <td class="num" style="text-align:right;white-space:nowrap"><span class="clschip c${clsOf(s)}">${clsOf(s)}클래스</span> ${s.level}</td>

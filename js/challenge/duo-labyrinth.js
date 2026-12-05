@@ -538,8 +538,8 @@ function duoDiagHtml(){
 }
 function duoView(){
   const inc = duoIncoming(), out = duoOutgoing(), n = duoTodayN();
-  // 친구 초대 목록: 인연도가 높은 친구부터. 인연도가 같으면 접속 중인 친구가 먼저
-  const fr = accepted().map(f => studentOf(otherOf(f))).sort((a, b) => bondPts(b.id) - bondPts(a.id) || (online.peers.has(b.id) ? 1 : 0) - (online.peers.has(a.id) ? 1 : 0));
+  // 친구 초대 목록: 인연도가 높은 친구부터
+  const fr = accepted().map(f => studentOf(otherOf(f))).sort((a, b) => bondPts(b.id) - bondPts(a.id));
   const left = d => fmtLeft(DUO_INVITE_MS - (Date.now() - duoStart(d)));
   return `<section class="stack">
     ${duo.err ? `<div class="notice" style="color:var(--warn)">${duo.err === "permission-denied" ? "인연의 미궁 정보를 읽을 권한이 없어요. 운영자에게 Firestore 규칙(duos)을 새 버전으로 바꿔 달라고 알려 주세요." : "인연의 미궁 정보를 불러오지 못했어요. 새로고침해 주세요."}</div>` : ""}
@@ -558,7 +558,7 @@ function duoView(){
         <button class="btn mini" data-duo="cancel" data-id="${out.id}">초대 취소</button></div>` : ""}
     <div class="panel stack"><span class="label">함께 갈 친구</span>
       ${fr.length ? `<div class="flist">${fr.map(st => { const on = online.peers.has(st.id), c = bondPts(st.id); return `<div class="fcard">${personLine(st)}
-          <span class="row" style="gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${c ? bondChip(st.id) : ""}<span class="chip ${on ? "on" : ""}" style="margin:0">${on ? "접속 중" : seenText(lastSeenOf(st))}</span>
+          <span class="row" style="gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${c ? bondChip(st.id) : ""}
           ${duoRunsOf(st) >= DUO_DAILY ? `<span class="muted" style="font-size:12px">오늘 다 다녀옴</span>` : ""}<button class="btn mini primary" data-duo="invite" data-id="${esc(st.id)}" ${out || duo.busy || n >= DUO_DAILY || duoRunsOf(st) >= DUO_DAILY ? "disabled" : ""}>초대</button></span></div>`; }).join("")}</div>
         <p class="muted" style="margin:0;font-size:12.5px">초대는 3분 동안 유효해요. 둘 다 접속해 있어야 함께 들어갈 수 있어요.</p>`
       : `<p class="muted" style="margin:0">아직 친구가 없어요. <button class="linkbtn" data-tab="friends">친구 찾으러 가기</button></p>`}

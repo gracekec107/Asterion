@@ -134,7 +134,7 @@ function clubMembersHtml(x){
   const ord = [x.leader, ...(x.members || []).filter(u => u !== x.leader)].filter(u => (x.members || []).includes(u));
   return `<div class="clubmembers" style="margin-top:4px">${ord.map(u => { const p = clubMemberInfo(u, x), on = u === online.uid || online.peers.has(u);
     return `<div class="fcard plink" style="padding:6px 10px;gap:8px"${pAttr(u)}>${avatar(p, 28)}<div style="min-width:0;flex:1"><b style="font-weight:600">${esc(p.name)}</b>${u === x.leader ? ` <span class="chip on" style="margin:0">👑 클럽장</span>` : ""}${u === online.uid ? ` <span class="chip" style="margin:0">나</span>` : ""}
-      <div class="muted" style="font-size:12px">${HOUSES[p.house] ? HOUSES[p.house].name : ""} · ${clsOf(p)}클래스 LV ${p.level || 1} · ${on ? "접속 중" : seenText(lastSeenOf(p))}</div></div></div>`; }).join("")}</div>`;
+      <div class="muted" style="font-size:12px">${HOUSES[p.house] ? HOUSES[p.house].name : ""} · ${clsOf(p)}클래스 LV ${p.level || 1}</div></div></div>`; }).join("")}</div>`;
 }
 function clubBrowseHtml(excludeId){
   const q = club.q.trim(), list = club.list.filter(x => x.id !== excludeId && (!q || (x.name || "").includes(q))).sort((a, b) => (b.members || []).length - (a.members || []).length || (b.createdAt || 0) - (a.createdAt || 0));
@@ -187,7 +187,7 @@ function clubView(){
     ${cxPanel()}
     <div class="panel stack"><span class="label">클럽원</span><div class="clubmembers">${c.members.map(u => { const p = clubMemberInfo(u, c), on = u === online.uid || online.peers.has(u), h = (raid.hits || []).find(x => x.id === u);
       return `<div class="fcard" style="padding:8px 10px;flex-wrap:wrap;gap:8px"><div class="row plink" style="gap:8px;align-items:center;min-width:0;flex:1"${pAttr(u)}>${avatar(p, 32)}<div style="min-width:0"><b style="font-weight:600">${esc(p.name)}</b>${u === c.leader ? ` <span class="chip on" style="margin:0">👑 클럽장</span>` : ""}${u === online.uid ? ` <span class="chip" style="margin:0">나</span>` : ""}
-        <div class="muted" style="font-size:12px">${HOUSES[p.house] ? HOUSES[p.house].name : ""} · LV ${p.level || 1} · ${on ? "접속 중" : seenText(lastSeenOf(p))}${h ? ` · 레이드 ${Math.round(h.dmg).toLocaleString()}` : ""}</div></div></div>
+        <div class="muted" style="font-size:12px">${HOUSES[p.house] ? HOUSES[p.house].name : ""} · LV ${p.level || 1}${h ? ` · 레이드 ${Math.round(h.dmg).toLocaleString()}` : ""}</div></div></div>
         ${lead && u !== online.uid ? (club.kickAsk === u ? `<span class="row" style="gap:4px"><button class="btn mini" data-club-kick="no">취소</button><button class="btn mini danger" data-club-kick="${esc(u)}">내보내기</button></span>`
           : `<span class="row" style="gap:4px"><button class="btn mini" data-club-pass="${esc(u)}">클럽장 넘기기</button><button class="btn mini" data-club-kickask="${esc(u)}">내보내기</button></span>`) : ""}</div>`; }).join("")}</div></div>
     ${lead && reqs.length ? `<div class="panel stack"><span class="label">가입 신청 · ${reqs.length}</span>${reqs.map(([u, r]) => `<div class="mktline"><span class="plink"${pAttr(u)}><b>${esc(r.name || "학생")}</b> <span class="muted" style="font-size:12px">${HOUSES[r.house] ? HOUSES[r.house].name : ""} · LV ${r.level || 1}</span></span>

@@ -39,7 +39,6 @@ function profileHtml(P){
       </div>
     </div>
     <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">
-      <span class="chip ${on ? "on" : ""}" style="margin:0">${on ? "접속 중" : seenText(lastSeenOf(st))}</span>
       ${friend ? `<span class="chip" style="margin:0">친구</span>` : ""}
       ${(() => { const cl = self ? me.club : st.club; return cl && cl.name ? `<span class="chip clubchip" style="margin:0">${esc(cl.emblem || "⚔️")} ${esc(cl.name)}</span>` : ""; })()}
       ${!self && bondPts(st.id) ? bondChip(st.id) : ""}

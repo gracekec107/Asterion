@@ -97,7 +97,7 @@ function friendsView(){
       ${acc.length ? `<div class="flist">${acc.map(f => { const st = studentOf(otherOf(f)), on = online.peers.has(st.id), doing = doingText(st); return `
         <div class="fcard col">
           <div class="row" style="justify-content:space-between;align-items:center;gap:8px">${personLine(st)}
-            <span class="row" style="gap:6px;align-items:center;flex-wrap:nowrap">${bondPts(st.id) ? bondChip(st.id) : ""}<span class="chip ${on?"on":""}" style="margin:0">${on ? "접속 중" : seenText(lastSeenOf(st))}</span><button class="btn mini" data-chat-dm="${esc(st.id)}">대화</button><button class="btn mini" data-gift-to="${esc(st.id)}">선물</button><button class="btn mini" data-duo="invite" data-id="${esc(st.id)}" title="인연의 미궁에 초대">미궁</button></span></div>
+            <span class="row" style="gap:6px;align-items:center;flex-wrap:nowrap">${bondPts(st.id) ? bondChip(st.id) : ""}<button class="btn mini" data-chat-dm="${esc(st.id)}">대화</button><button class="btn mini" data-gift-to="${esc(st.id)}">선물</button><button class="btn mini" data-duo="invite" data-id="${esc(st.id)}" title="인연의 미궁에 초대">미궁</button></span></div>
           ${doing ? `<div class="muted" style="font-size:12.5px">${doing}</div>` : ""}
           ${st.pet ? `<div class="muted" style="font-size:12.5px">사역마 · ${PET_SP[st.pet.sp].icon} ${esc(String(st.pet.name).slice(0,12))} (${PET_SP[st.pet.sp].name} LV ${Number(st.pet.lv)||1})</div>` : ""}
           ${TRAITS[fixTrait(st.trait)] ? `<div class="muted" style="font-size:12.5px">운명의 성좌 · ${traitLabel(fixTrait(st.trait))}</div>` : ""}
