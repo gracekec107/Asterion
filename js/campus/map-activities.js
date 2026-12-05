@@ -48,7 +48,7 @@ function dreamReviewExp(h){ return actExp(ACTS.dream_review, { h }); }
 function dreamMats(h){ return Math.round(h * 1.5); }
 // 활동 경험치: 레벨 × 걸린 분 × EXP_K × 활동별 배율 (꿈결은 시간이 길어서 배율이 낮다)
 const EXP_K = .6;
-function actExp(A, task){ if (!A || A.battle || !me) return 0; const m = task && task.h ? task.h * 60 : A.min; return Math.max(1, Math.round((me.level || 1) * m * EXP_K * (A.xpMul ?? 1))); }
+function actExp(A, task){ if (!A || A.battle || !me) return 0; const m = task && task.h ? task.h * 60 : A.min; return Math.max(1, Math.round((me.level || 1) * m * EXP_K * (A.xpMul ?? 1) * (A.dream && typeof roomCozyBonus === "function" ? 1 + roomCozyBonus() : 1))); }   // 꿈결은 내 방의 아늑함만큼 더
 let dreamSel = { mode:"dream_review", h:8 };
 function dreamHours(t){ return Math.min(DREAM_MAX_H, Math.max(DREAM_MIN_H, Math.round(Number(t && t.h) || DREAM_MIN_H))); }
 function startDream(){

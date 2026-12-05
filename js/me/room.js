@@ -34,6 +34,7 @@ function roomView(){
         <div class="gauge"><i style="width:${me.fatigue}%;background:${me.fatigue>=70?"var(--hp)":"var(--warn)"}"></i></div>
       </div>
     </div>
+    ${dormPanel()}
     ${bioPanel()}
     ${relPanel()}
     ${tierPanel()}
