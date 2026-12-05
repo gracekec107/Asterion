@@ -807,3 +807,9 @@ body.bglock{overflow:hidden}
 .bgfoot{font-size:12px}
 .bgres{width:min(420px,calc(100vw - 24px));color:var(--vellum)}
 .bggrade{font-family:var(--f-display);font-size:44px;color:#cfe0ff;line-height:1}
+/* 벽지·바닥 고르기 */
+.dswgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px}
+.dsw{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;border:1px solid var(--ink-3);border-radius:var(--r);background:transparent;color:inherit;cursor:pointer;font:inherit;font-size:11.5px}
+.dsw i{display:block;width:100%;height:26px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.dsw[aria-pressed="true"]{border-color:var(--brass);box-shadow:0 0 0 1px var(--brass)}
+.dsw span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
