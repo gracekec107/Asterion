@@ -269,7 +269,7 @@ function rosterView(){
         <td><span class="sigil" style="--hc:${h.color}"></span>${h.name}</td>
         <td>${TRAITS[fixTrait(s.trait)] ? TRAITS[fixTrait(s.trait)].sym + " " + TRAITS[fixTrait(s.trait)].name : "—"}</td>
         <td class="num" style="text-align:right;white-space:nowrap"><span class="clschip c${clsOf(s)}">${clsOf(s)}클래스</span> ${s.level}</td>
-        <td style="text-align:right">${s.self ? "" : relButton(s.id)}</td></tr>`; }).join("")}
+        <td style="text-align:right"><span class="row" style="gap:4px;justify-content:flex-end;flex-wrap:nowrap">${s.self ? "" : `<button class="btn mini" data-dorm-visit="${s.id}" title="방 구경 가기">🏠</button>${relButton(s.id)}`}</span></td></tr>`; }).join("")}
       <tr class="staffrow"><td class="num muted">—</td>
         <td><span class="row" style="gap:8px;align-items:center;flex-wrap:nowrap">${avatar(STAFF_PERSON, 28)}<span>${STAFF_NAME}<span class="chip staffchip">공식</span></span></span></td>
         <td colspan="3" class="muted" style="font-size:12.5px">게임 이용 중 궁금한 점 · 오류 · 롤백 문의</td>

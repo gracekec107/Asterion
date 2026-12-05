@@ -1,6 +1,7 @@
 /* ============ 🏠 기숙사 방 꾸미기 ============
    1단계: 내 방, 가구 배치, 공방 제작, 아늑함 → 꿈결 경험치
    2단계: 주말 별빛 가구점(주마다 12종 + 한정 2종), 세트 5종(3개 +5 · 5개 +10과 방 효과), 기념품 가구, 가구 도감과 칭호
+   3단계: 공개용 방 문서 dormrooms/{uid}, 방 구경, 방명록(dormrooms/{uid}/book), ★ 주기(dormrooms/{uid}/stars), 이달의 방
    개인실의 「내 방」: 쿼터뷰 도트 방(바닥 6×6칸 + 벽 두 면)에 가구를 놓고 꾸민다.
    - me.room = { inv:{ 가구ID: 개수 }, items:[{ u, id, x, y, r, side, s }], seq }
        바닥 가구: x, y(칸) · r(0/1 회전)   벽 장식: side("R" 오른쪽 벽 / "L" 왼쪽 벽) · s(칸)
@@ -73,12 +74,13 @@ Object.assign(FURN, {
   tower_model:{ name:"성좌의 탑 모형",  kind:"floor", w:1, d:1, h:36, pts:5, keep:"성좌의 탑 30층 돌파", cond:() => ((me.tower && me.tower.best) || 0) >= 30 },
   fishtank:   { name:"별빛 어항",       kind:"floor", w:1, d:1, h:20, pts:5, keep:"대회용 물고기 100cm 이상 낚기", cond:() => cnt("fish100") >= 1 },
   crystal_lamp:{ name:"실험 결정 램프", kind:"floor", w:1, d:1, h:22, pts:5, tag:"light", keep:"금지된 실험실 20층 도달", cond:() => !!(me.lab && (me.lab.best || 0) >= 20) },
+  month_frame:V("frame",    { name:"이달의 방 금빛 액자", pts:5, keep:"이달의 방에 뽑히기", cond:() => ((me.room && me.room.wonN) || 0) >= 1, pal:{ bg:"#5a4310", star:"#fff3b0", line:"#f5c542", rim:"#f5c542" } }),
   trophy:     { name:"보스 토벌 트로피", kind:"floor", w:1, d:1, h:20, pts:5, keep:"협동 레이드 토벌 보상 받기", cond:() => cnt("raidClear") >= 1 },
 });
 const FURN_ORDER = ["bed","desk","chair","shelf","wardrobe","lamp","table","chest","cushion","plant","cauldron","petbed","rug_round","rug_long","window","frame","wshelf","clock","flag","lights",
   "giant_bed","giant_ward","giant_lamp","giant_rug","giant_frame","twin_bed","twin_ward","twin_lamp","twin_rug","twin_window","bolt_bed","bolt_shelf","bolt_lamp","bolt_rug","bolt_clock",
   "shade_bed","shade_ward","shade_plant","shade_rug","shade_frame","telescope","globe","fireplace","snow_bed","snow_table","snow_lamp","snow_rug","snow_window","snowman",
-  "tower_model","fishtank","crystal_lamp","trophy"];
+  "tower_model","fishtank","crystal_lamp","trophy","month_frame"];
 for (const id in FURN) FURN[id].src = FURN[id].keep ? "keep" : FURN[id].limited ? "limited" : FURN[id].price ? "shop" : "make";
 const FURN_MAKE = FURN_ORDER.filter(id => FURN[id].src === "make");
 // 탑마다 벽지와 깃발 색 (채도를 낮춘 톤)
@@ -121,10 +123,10 @@ function roomCozy(){
   for (const k in DSETS){ const n = dormSetCount(k); s += n >= 5 ? 10 : n >= 3 ? 5 : 0; }   // 세트: 3개 +5, 5개 +10
   return Math.min(DORM_COZY_MAX, Math.round(s));
 }
-function dormSetCount(k){ return new Set(((me.room && me.room.items) || []).filter(it => FURN[it.id] && FURN[it.id].set === k).map(it => it.id)).size; }
+function dormSetCount(k, items){ return new Set((items || (me.room && me.room.items) || []).filter(it => FURN[it.id] && FURN[it.id].set === k).map(it => it.id)).size; }
 function dormSetPieces(k){ return FURN_ORDER.filter(id => FURN[id].set === k); }
 // 세트 완성·최고 아늑함 기록 (칭호용)
-function dormRecord(){ const R = myRoom(); for (const k in DSETS) if (dormSetCount(k) >= 5) R.sets[k] = 1; R.cozyBest = Math.max(R.cozyBest || 0, roomCozy()); }
+function dormRecord(){ const R = myRoom(); for (const k in DSETS) if (dormSetCount(k) >= 5) R.sets[k] = 1; R.cozyBest = Math.max(R.cozyBest || 0, roomCozy()); dormPublishSoon(); }
 function roomCozyBonus(){ return roomCozy() / DORM_COZY_MAX * DORM_COZY_EXP; }   // 100점이면 +10%
 
 /* ---- 놓을 수 있는지 ---- */
@@ -142,7 +144,7 @@ function dormFree(it, ignore){
 
 /* ---- 그리기 (도트) ---- */
 const DV = { ox:105, oy:64, OL:"#2b2140" };
-let dctx = null;
+let dctx = null, DROOM = null;   // DROOM: 지금 그리는 방 { items, house }
 const dP = (x, y, z) => [DV.ox + (x - y) * 12, DV.oy + (x + y) * 6 - z];
 const dfr = v => v - Math.floor(v);
 const dhs = (a, b) => dfr(Math.sin(a * 127.1 + b * 311.7) * 43758.5);
@@ -168,7 +170,7 @@ function dWallQuad(side, u0, u1, z0, z1, fn){ dFill([dW(side,u0,z0), dW(side,u1,
 function dWallFrame(side, u0, u1, z0, z1, c){ [[dW(side,u0,z0),dW(side,u1,z0)],[dW(side,u1,z0),dW(side,u1,z1)],[dW(side,u1,z1),dW(side,u0,z1)],[dW(side,u0,z1),dW(side,u0,z0)]].forEach(([a, b]) => dLine(a, b, c)); }
 
 function dormDrawRoom(){
-  const W = DORM_WALL[me.house] || DORM_WALL.luna, H = DORM_WH;
+  const W = DORM_WALL[DROOM.house] || DORM_WALL.luna, H = DORM_WH;
   const wall = side => (i, j) => { const [u, z] = dWU(side, i, j), C = W[side];
     if (z < 14){ if (z > 12) return side === "R" ? "#f2d6a2" : "#e3c38f"; return dfr(u * 2) < .07 ? (side === "R" ? "#5e3a2a" : "#4f3023") : (z < 2 ? (side === "R" ? "#6b4232" : "#5a372a") : (side === "R" ? "#8a5a44" : "#774a38")); }
     if (z > H - 2) return side === "R" ? "#f2d6a2" : "#e3c38f";
@@ -178,7 +180,7 @@ function dormDrawRoom(){
   dFill([dP(6,0,-6), dP(6,6,-6), dP(6,6,0), dP(6,0,0)], "#5e381f");
   dFill([dP(0,0,0), dP(6,0,0), dP(6,0,H), dP(0,0,H)], wall("R"));
   dFill([dP(0,0,0), dP(0,6,0), dP(0,6,H), dP(0,0,H)], wall("L"));
-  const rugs = myRoom().items.filter(it => FURN[it.id].kind === "rug");
+  const rugs = DROOM.items.filter(it => FURN[it.id].kind === "rug");
   dFill([dP(0,0,0), dP(6,0,0), dP(6,6,0), dP(0,6,0)], (i, j) => {
     const [x, y] = dTopUV(i, j, 0);
     for (const it of rugs){ const c = dRugColor(it, x, y); if (c) return c; }
@@ -212,7 +214,7 @@ function dRugColor(it, x, y){
   if (ex < .2 || ey < .2) return c[0]; const along = it.r ? x - it.x : y - it.y; return dfr(along * 2) < .5 ? c[1] : c[2];
 }
 function dormDrawWall(it){
-  const F = FURN[it.id], side = it.side, u0 = it.s + .1, u1 = it.s + F.s - .1, W = DORM_WALL[me.house] || DORM_WALL.luna, sh = fshape(it.id), pl = fpal(it.id);
+  const F = FURN[it.id], side = it.side, u0 = it.s + .1, u1 = it.s + F.s - .1, W = DORM_WALL[DROOM.house] || DORM_WALL.luna, sh = fshape(it.id), pl = fpal(it.id);
   if (sh === "window"){
     dWallQuad(side, u0, u1, F.z0, F.z1, (u, z) => { const mid = (u0 + u1) / 2; if (Math.abs(u - mid) * 12 < .7 || Math.abs(z - 32) < .8) return "#f7e7c4";
       const dm = Math.hypot((u - (u1 - .4)) * 12, z - 38.5); if (dm < 3.3) return dm < 2.2 ? "#fff3c4" : "#ffe08a";
@@ -381,17 +383,18 @@ function dormHull(it){   // 바닥 가구가 화면에서 차지하는 모양 (�
 function dormDraw(){
   const cv = document.getElementById("dorm-cv"); if (!cv || !me) return;
   dctx = cv.getContext("2d"); dctx.clearRect(0, 0, cv.width, cv.height);
-  const R = myRoom();
+  const R = dorm.visit ? (dorm.vdata && dorm.vdata.items ? { items:dorm.vdata.items.filter(it => FURN[it.id]) } : { items:[] }) : myRoom();
+  DROOM = { items:R.items, house:dorm.visit ? (dorm.vdata && dorm.vdata.house) || "luna" : me.house };
   dormDrawRoom();
   R.items.filter(it => FURN[it.id].kind === "wall").forEach(dormDrawWall);
   R.items.filter(it => FURN[it.id].kind === "garland").forEach(dormDrawGarland);
   R.items.filter(it => FURN[it.id].kind === "floor").sort((a, b) => { const [aw, ad] = furnDims(a), [bw, bd] = furnDims(b); return (a.x + aw / 2 + a.y + ad / 2) - (b.x + bw / 2 + b.y + bd / 2); }).forEach(dormDrawFloor);
   // 세트 5개를 모두 놓으면 방 안에 세트 빛깔의 반짝임 (첫눈은 눈송이)
-  for (const k in DSETS) if (dormSetCount(k) >= 5){ const c = DSETS[k].c;
+  for (const k in DSETS) if (dormSetCount(k, R.items) >= 5){ const c = DSETS[k].c;
     for (let n = 0; n < (k === "snow" ? 40 : 18); n++){ const p = dP(.4 + 5.4 * dhs(n, k.length), .4 + 5.4 * dhs(k.length, n), 8 + 44 * dhs(n * 3, 7)), x = Math.round(p[0]), y = Math.round(p[1]);
       dpx(x, y, c); if (k !== "snow" && n % 3 === 0){ dpx(x - 1, y, c + "99"); dpx(x + 1, y, c + "99"); dpx(x, y - 1, c + "99"); dpx(x, y + 1, c + "99"); } } }
   // 고른 가구 표시
-  const s = R.items.find(it => it.u === dorm.sel);
+  const s = dorm.visit ? null : R.items.find(it => it.u === dorm.sel);
   if (s){ const F = FURN[s.id];
     if (F.kind === "floor" || F.kind === "rug"){ const [w, d] = furnDims(s); [[dP(s.x,s.y,0),dP(s.x+w,s.y,0)],[dP(s.x+w,s.y,0),dP(s.x+w,s.y+d,0)],[dP(s.x+w,s.y+d,0),dP(s.x,s.y+d,0)],[dP(s.x,s.y+d,0),dP(s.x,s.y,0)]].forEach(([a, b]) => dLine(a, b, "#7ee0ff")); }
     else if (F.kind === "wall") dWallFrame(s.side, s.s, s.s + F.s, F.z0 - 2, F.z1 + 2, "#7ee0ff");
@@ -404,7 +407,7 @@ function dormDraw(){
 
 /* ---- 누르기: 캔버스 좌표 → 가구 / 바닥 칸 / 벽 칸 ---- */
 function dormHit(i, j){
-  const R = myRoom();
+  const R = DROOM || myRoom();
   const floors = R.items.filter(it => FURN[it.id].kind === "floor").sort((a, b) => { const [aw, ad] = furnDims(a), [bw, bd] = furnDims(b); return (b.x + bw / 2 + b.y + bd / 2) - (a.x + aw / 2 + a.y + ad / 2); });
   for (const it of floors) if (dIn(dormHull(it), i, j)) return { item:it };
   for (const it of R.items.filter(it => FURN[it.id].kind === "wall")){ const F = FURN[it.id]; if (dIn([dW(it.side,it.s,F.z0-2), dW(it.side,it.s+F.s,F.z0-2), dW(it.side,it.s+F.s,F.z1+2), dW(it.side,it.s,F.z1+2)], i, j)) return { item:it }; }
@@ -421,7 +424,7 @@ function dormWallAt(i, j){ for (const side of ["R", "L"]){ const poly = side ===
 function dormClickCanvas(ev){
   const cv = ev.target, r = cv.getBoundingClientRect(), i = (ev.clientX - r.left) / r.width * cv.width, j = (ev.clientY - r.top) / r.height * cv.height;
   const R = myRoom(), h = dormHit(i, j);
-  if (!dorm.edit){ if (h && h.item) toast(`${FURN[h.item.id].name} · 아늑함 +${FURN[h.item.id].pts}`); return; }
+  if (dorm.visit || !dorm.edit){ if (h && h.item) toast(`${FURN[h.item.id].name} · 아늑함 +${FURN[h.item.id].pts}`); return; }
   if (dorm.pick){   // 보관함에서 고른 가구(또는 옮기는 가구)를 놓는다
     const id = dorm.pick.id, F = FURN[id], moving = dorm.pick.move ? R.items.find(it => it.u === dorm.pick.move) : null;
     // 놓을 때는 가구에 가려진 곳이라도 누른 자리의 바닥 칸·벽 칸을 그대로 쓴다
@@ -519,6 +522,7 @@ function dexHtml(){
 function dormPanel(){
   dormKeepsakes();
   const R = myRoom(), cozy = roomCozy(), sel = R.items.find(it => it.u === dorm.sel);
+  if (online.db && (!R.pubAt || Date.now() - R.pubAt > 86400000)) dormPublishSoon();   // 하루에 한 번은 공개용 방 문서를 새로
   requestAnimationFrame(dormDraw);
   const tags = new Set(R.items.map(it => FURN[it.id].tag).filter(Boolean)), basics = [["bed","침대"],["light","조명"],["rug","러그"]];
   const kindName = { floor:"가구", rug:"러그", wall:"벽 장식", garland:"벽 장식" };
@@ -552,6 +556,7 @@ function dormPanel(){
       <div class="muted" style="font-size:12px">기본 갖춤 ${basics.map(([t, n]) => `${tags.has(t) ? "✓" : "·"} ${n}`).join("  ")} ${basics.every(([t]) => tags.has(t)) ? "· 보너스 +5" : "· 셋 다 놓으면 +5"} · 같은 가구는 두 번째부터 절반만 쳐요</div>
     </div>
     ${edit}
+    ${dorm.edit ? dormVisHtml() : dormSocialHtml(online.uid, true)}
   </div>`;
 }
 document.addEventListener("click", ev => {
@@ -569,3 +574,171 @@ TITLES.push(
   { id:"dorm_cozy",   group:"기숙사", name:"더없이 아늑한 방",      how:"아늑함 100점 만들기",   goal:100, cur:() => (me.room && me.room.cozyBest) || 0 },
   ...Object.entries(DSETS).map(([k, S]) => ({ id:"dorm_set_" + k, group:"기숙사", name:`${S.name}의 방`, how:`${S.name} 세트 5개를 모두 방에 놓기`, goal:1, cur:() => me.room && me.room.sets && me.room.sets[k] ? 1 : 0, ...(k === "snow" ? { event:false } : {}) })),
 );
+
+/* ============ 3단계: 방 구경 · 방명록 · ★ · 이달의 방 ============
+   dormrooms/{uid}            공개용 방 문서 { name, house, vis, items, cozy, at, starMonth, starN, prevMonth, prevN, lastStar }
+   dormrooms/{uid}/stars/{날짜_보낸UID}   ★ (같은 방에 하루 하나, 하루 3개까지)
+   dormrooms/{uid}/book/{날짜_쓴UID}      방명록 (같은 방에 하루 한 장)
+   ★ 수는 보낸 사람이 '★ 문서 만들기 + 방 문서의 starN +1'을 한 번에 저장해야 규칙을 통과한다 */
+const DORM_STAR_DAY = 3, DORM_BOOK_MAX = 100, DORM_PUB_GAP = 8000;
+const DVIS = { all:"모두에게 공개", friends:"친구에게만", none:"비공개" };
+const dkDay = t => new Date((t || Date.now()) + KST).toISOString().slice(0, 10);
+const dkMonth = t => dkDay(t).slice(0, 7);
+const dkPrevMonth = () => { const d = new Date(Date.now() + KST); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); };
+Object.assign(dorm, { visit:null, vdata:null, vbusy:false, book:{}, bookAt:{}, bookDraft:"", best:null, bestAt:0, pubT:null });
+
+// 공개용 방 문서 올리기 (배치를 바꾸면 몇 초 모았다가 한 번)
+function dormPublishSoon(){ clearTimeout(dorm.pubT); dorm.pubT = setTimeout(dormPublish, DORM_PUB_GAP); }
+function dormPublish(){
+  if (!online.db || !online.uid || !me) return;
+  const R = myRoom(), vis = DVIS[R.vis] ? R.vis : "all";
+  const items = vis === "none" ? [] : R.items.map(it => { const o = { id:it.id }; for (const k of ["x","y","r","side","s"]) if (it[k] !== undefined) o[k] = it[k]; return o; });
+  online.db.doc(`dormrooms/${online.uid}`).set({ name:me.name, house:me.house, vis, items, cozy:roomCozy(), at:Date.now() }, { merge:true })
+    .then(() => { R.pubAt = Date.now(); }).catch(e => console.warn("방 공개 문서:", e && e.code));
+}
+function isFriendOf(uid){ return typeof accepted === "function" && accepted().some(f => otherOf(f) === uid); }
+
+// 방 구경 가기
+async function dormVisit(uid){
+  if (!uid || !online.db) return;
+  if (uid === online.uid){ dorm.visit = null; tab = "room"; render(); return; }
+  if (typeof closeProfile === "function" && typeof profileId !== "undefined" && profileId) closeProfile();
+  Object.assign(dorm, { visit:uid, vdata:null, vbusy:true, edit:false, pick:null, sel:null }); tab = "room"; render(); scrollTo(0, 0);
+  try { const sn = await online.db.doc(`dormrooms/${uid}`).get(); if (dorm.visit !== uid) return; dorm.vdata = sn.exists ? sn.data() : { missing:true }; }
+  catch(e){ dorm.vdata = { err:(e && e.code) || "오류" }; }
+  dorm.vbusy = false; render(); dormBookLoad(uid);
+}
+function dormLeave(){ dorm.visit = null; dorm.vdata = null; render(); }
+function dormVisitView(){
+  const v = dorm.vdata, uid = dorm.visit, st = typeof personOf === "function" ? personOf(uid, v || {}) : { name:(v && v.name) || "학생" }, H = HOUSES[(v && v.house) || st.house] || HOUSES.luna;
+  const head = `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <span class="label"><span class="sigil" style="--hc:${H.color}"></span>🏠 ${esc((v && v.name) || st.name || "학생")}의 방</span>
+      <button class="btn mini" data-dorm="leave">← 내 방으로</button></div>`;
+  let body;
+  if (dorm.vbusy || !v) body = `<p class="muted">방을 불러오는 중…</p>`;
+  else if (v.err) body = `<p class="muted">방을 불러오지 못했어요. (${esc(v.err)})</p>`;
+  else if (v.missing) body = `<p class="muted">아직 방을 꾸미지 않은 학생이에요.</p>`;
+  else if (v.vis === "none" || (v.vis === "friends" && !isFriendOf(uid) && !notice.admin)) body = `<p class="muted">${v.vis === "none" ? "방을 비공개로 해 둔 학생이에요." : "친구에게만 방을 보여 주는 학생이에요."}</p>`;
+  else {
+    requestAnimationFrame(dormDraw);
+    const stars = v.starMonth === dkMonth() ? v.starN || 0 : 0;
+    body = `<div class="dormview"><canvas id="dorm-cv" width="210" height="165" aria-label="방 그림"></canvas></div>
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px">
+        <span>아늑함 <b class="num" style="color:var(--brass)">${v.cozy || 0}</b> · 이번 달 ★ <b class="num" style="color:var(--brass)">${stars}</b></span>
+        ${dormStarBtn(uid)}</div>
+      ${dormSocialHtml(uid, false)}`;
+  }
+  return `<section class="stack"><div class="panel stack" id="dorm-panel">${head}${body}</div></section>`;
+}
+
+// ★ 주기
+function dormStarState(){ const R = myRoom(), d = dkDay(); if (!R.star || R.star.d !== d) R.star = { d, n:0, to:{} }; return R.star; }
+function dormStarBtn(uid){
+  const S = dormStarState(), done = S.to[uid], left = DORM_STAR_DAY - S.n;
+  return `<button class="btn mini${!done && left > 0 ? " primary" : ""}" data-dorm="star" ${done || left <= 0 ? "disabled" : ""}>${done ? "★ 오늘 줬어요" : left > 0 ? `★ 주기 (오늘 ${left}번 남음)` : "오늘 ★를 다 줬어요"}</button>`;
+}
+async function dormStar(){
+  const uid = dorm.visit, v = dorm.vdata; if (!uid || !v || v.missing || !online.db) return;
+  const S = dormStarState(); if (S.to[uid] || S.n >= DORM_STAR_DAY) return;
+  const db = online.db, ref = db.doc(`dormrooms/${uid}`), sid = `${dkDay()}_${online.uid}`, m = dkMonth();
+  const make = d => { if (!d){ const e = new Error("gone"); e.code = "gone"; throw e; }
+    const same = d.starMonth === m, up = { starMonth:m, starN:same ? (d.starN || 0) + 1 : 1, lastStar:sid };
+    if (!same && d.starMonth){ up.prevMonth = d.starMonth; up.prevN = d.starN || 0; } return up; };
+  const star = db.doc(`dormrooms/${uid}/stars/${sid}`), sdata = { by:online.uid, name:me.name, at:Date.now(), m };
+  try {
+    // ★ 문서와 방의 ★ 수를 한 번에 저장 (규칙이 둘을 함께 확인한다). 트랜잭션이 멈추면 일반 묶음 저장으로
+    try { await duoTimeout(db.runTransaction(async tx => { const sn = await tx.get(ref); const up = make(sn.exists ? sn.data() : null); tx.update(ref, up); tx.set(star, sdata); }), 8000); }
+    catch(e){ if (!e || !["timeout","unavailable","aborted","internal","failed-precondition","deadline-exceeded"].includes(e.code)) throw e;
+      const sn = await ref.get({ source:"server" }).catch(() => ref.get()); const up = make(sn.exists ? sn.data() : null), b = db.batch(); b.update(ref, up); b.set(star, sdata); await b.commit(); }
+    S.n++; S.to[uid] = 1; v.starMonth = m; v.starN = (v.starMonth === m ? (v.starN || 0) : 0) + 1; bump("dormStarGive"); save(); render(); toast("★를 줬어요!");
+  } catch(e){ toast(e && e.code === "gone" ? "방을 찾을 수 없어요." : `★를 주지 못했어요. (${(e && e.code) || "오류"})`); }
+}
+
+// 방명록
+function dormBookLoad(uid, force){
+  if (!online.db || (!force && Date.now() - (dorm.bookAt[uid] || 0) < 60000)) return;
+  dorm.bookAt[uid] = Date.now();
+  online.db.collection(`dormrooms/${uid}/book`).orderBy("at", "desc").limit(20).get()
+    .then(qs => { dorm.book[uid] = qs.docs.map(d => ({ id:d.id, ...d.data() })); if (tab === "room") render(); })
+    .catch(e => { dorm.book[uid] = []; console.warn("방명록:", e && e.code); });
+}
+function dormSocialHtml(uid, mine){
+  if (!online.db) return "";
+  const L = dorm.book[uid], today = `${dkDay()}_${online.uid}`, wrote = L && L.some(b => b.id === today);
+  if (mine && !L) dormBookLoad(uid);
+  const list = !L ? `<p class="muted" style="font-size:12.5px">방명록을 불러오는 중…</p>` : !L.length ? `<p class="muted" style="font-size:12.5px">${mine ? "아직 방명록이 없어요. 다른 학생들이 놀러 오면 여기에 남겨요." : "첫 방명록을 남겨 보세요."}</p>`
+    : `<div class="stack" style="gap:6px">${L.map(b => `<div class="dbook"><div class="row" style="justify-content:space-between;gap:6px"><b class="plink"${typeof pAttr === "function" ? pAttr(b.by) : ""}>${esc(b.name || "학생")}</b><span class="muted" style="font-size:11.5px">${typeof fmtTime === "function" ? fmtTime(b.at || 0) : ""}${mine || b.by === online.uid || notice.admin ? ` · <button class="linkbtn" data-dorm="bookdel" data-id="${esc(b.id)}" style="font-size:11.5px">지우기</button>` : ""}</span></div><div style="white-space:pre-wrap;word-break:break-word">${esc(b.text || "")}</div></div>`).join("")}</div>`;
+  const form = mine ? "" : wrote ? `<p class="muted" style="font-size:12.5px">오늘은 이 방에 방명록을 남겼어요. 내일 또 남길 수 있어요.</p>`
+    : `<div class="row" style="gap:6px;flex-wrap:nowrap"><input type="text" id="dorm-book" maxlength="${DORM_BOOK_MAX}" placeholder="방이 예뻐요! 다음에 또 놀러 올게요" value="${esc(dorm.bookDraft)}" style="flex:1;min-width:0"><button class="btn mini primary" data-dorm="bookadd">남기기</button></div>`;
+  return `<div class="stack" style="gap:8px;border-top:1px solid var(--ink-3);padding-top:10px">
+    <span class="label">📒 방명록${mine ? " · 내 방" : ""}</span>${form}${list}</div>
+    ${mine ? dormBestHtml() : ""}`;
+}
+async function dormBookAdd(){
+  const uid = dorm.visit, inp = document.getElementById("dorm-book"), text = ((inp && inp.value) || "").trim().slice(0, DORM_BOOK_MAX);
+  if (!uid || !online.db) return; if (!text){ toast("방명록에 남길 말을 적어 주세요."); return; }
+  const id = `${dkDay()}_${online.uid}`;
+  try { await online.db.doc(`dormrooms/${uid}/book/${id}`).set({ by:online.uid, name:me.name, house:me.house, text, at:Date.now() });
+    dorm.bookDraft = ""; bump("dormBook"); dormBookLoad(uid, true); toast("방명록을 남겼어요."); }
+  catch(e){ toast(`방명록을 남기지 못했어요. (${(e && e.code) || "오류"})`); }
+}
+async function dormBookDel(id){
+  const uid = dorm.visit || online.uid; if (!online.db) return;
+  try { await online.db.doc(`dormrooms/${uid}/book/${id}`).delete(); dorm.book[uid] = (dorm.book[uid] || []).filter(b => b.id !== id); render(); }
+  catch(e){ toast(`지우지 못했어요. (${(e && e.code) || "오류"})`); }
+}
+
+// 이달의 방: 탑마다 이번 달 ★가 가장 많은 방
+function dormBestLoad(force){
+  if (!online.db || dorm.bestBusy || (!force && Date.now() - dorm.bestAt < 5 * 60000)) return;
+  dorm.bestBusy = true;
+  const col = online.db.collection("dormrooms");
+  Promise.all([col.orderBy("starN", "desc").limit(60).get(), col.orderBy("prevN", "desc").limit(60).get().catch(() => ({ docs:[] }))])
+    .then(([a, b]) => { const map = {}; [...a.docs, ...b.docs].forEach(d => { map[d.id] = { id:d.id, ...d.data() }; }); dorm.best = Object.values(map); dorm.bestAt = Date.now(); if (tab === "room") render(); })
+    .catch(e => { console.warn("이달의 방:", e && e.code); dorm.best = []; })
+    .finally(() => { dorm.bestBusy = false; });
+}
+function dormLeaders(month){
+  const score = r => r.starMonth === month ? r.starN || 0 : r.prevMonth === month ? r.prevN || 0 : 0, out = {};
+  for (const r of dorm.best || []){ const n = score(r); if (n <= 0 || r.vis === "none") continue; const h = r.house; if (!out[h] || n > out[h].n || (n === out[h].n && (r.at || 0) < (out[h].at || 0))) out[h] = { ...r, n }; }
+  return out;
+}
+function dormBestHtml(){
+  if (!dorm.best) dormBestLoad();
+  const cur = dormLeaders(dkMonth()), pm = dkPrevMonth(), prev = dormLeaders(pm), R = myRoom(), mineWon = prev[me.house] && prev[me.house].id === online.uid && !(R.won && R.won[pm]);
+  return `<div class="stack" style="gap:8px;border-top:1px solid var(--ink-3);padding-top:10px">
+    <span class="label">🏆 이달의 방 · ${dkMonth().replace("-", "년 ")}월</span>
+    ${mineWon ? `<div class="notice" style="font-size:13px">🎉 지난달 <b style="color:var(--brass);font-weight:600">${HOUSES[me.house].name}</b>의 이달의 방으로 뽑혔어요! <button class="btn mini primary" data-dorm="claim">보상 받기</button></div>` : ""}
+    ${!dorm.best ? `<p class="muted" style="font-size:12.5px">불러오는 중…</p>` : `<div class="dormsets">${Object.keys(HOUSES).map(h => { const r = cur[h];
+      return `<div class="dexcell${r ? " on" : ""}"><b><span class="sigil" style="--hc:${HOUSES[h].color}"></span>${HOUSES[h].name}</b>${r ? `<span>${esc(r.name || "학생")} · ★ ${r.n}</span>${r.id !== online.uid ? `<button class="linkbtn" data-dorm-visit="${esc(r.id)}" style="font-size:12px;text-align:left">방 구경 가기</button>` : `<span>내 방이에요!</span>`}` : `<span>아직 ★를 받은 방이 없어요</span>`}</div>`; }).join("")}</div>`}
+    <p class="muted" style="font-size:12px">학생 명부나 프로필의 「방」 버튼으로 다른 학생의 방에 놀러 가서, 마음에 들면 ★를 주세요. 하루 ${DORM_STAR_DAY}번, 같은 방에는 하루 한 번 줄 수 있어요. 매달 탑마다 ★를 가장 많이 받은 방이 이달의 방이 돼요.</p>
+  </div>`;
+}
+function dormClaim(){
+  const pm = dkPrevMonth(), prev = dormLeaders(pm), R = myRoom();
+  if (!(prev[me.house] && prev[me.house].id === online.uid) || (R.won && R.won[pm])) return;
+  R.won = R.won || {}; R.won[pm] = 1; R.wonN = (R.wonN || 0) + 1; me.gold += 1000; dormKeepsakes();
+  pushLog(`이달의 방 보상 (${pm})`); save(); render(); toast("🏆 이달의 방 보상: 금화 1000 · 금빛 액자 · 칭호");
+}
+function dormVisHtml(){
+  const R = myRoom(), cur = DVIS[R.vis] ? R.vis : "all";
+  return `<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--ink-3);padding-top:10px"><span class="label" style="margin-right:4px">방 공개</span>
+    ${Object.entries(DVIS).map(([k, n]) => `<button class="pick" data-dorm="vis" data-id="${k}" aria-pressed="${cur === k}">${n}</button>`).join("")}</div>`;
+}
+// 버튼들
+document.addEventListener("click", ev => {
+  if (!me) return;
+  const v = ev.target.closest && ev.target.closest("[data-dorm-visit]"); if (v){ dormVisit(v.dataset.dormVisit); return; }
+  const b = ev.target.closest && ev.target.closest("[data-dorm]"); if (!b || b.disabled) return;
+  const a = b.dataset.dorm;
+  if (a === "leave") dormLeave();
+  else if (a === "star") dormStar();
+  else if (a === "bookadd") dormBookAdd();
+  else if (a === "bookdel") dormBookDel(b.dataset.id);
+  else if (a === "claim") dormClaim();
+  else if (a === "vis"){ const R = myRoom(); R.vis = b.dataset.id; save(); dormPublish(); render(); }
+}, true);
+document.addEventListener("input", ev => { if (ev.target && ev.target.id === "dorm-book") dorm.bookDraft = ev.target.value; });
+TITLES.push({ id:"dorm_month", group:"기숙사", name:"이달의 방 주인", how:"이달의 방에 뽑히기", goal:1, cur:() => (me.room && me.room.wonN) || 0 });
+// 다른 탭으로 가면 구경 중이던 방에서 나온다
+document.addEventListener("click", ev => { const t = ev.target.closest && ev.target.closest("[data-tab]"); if (t && dorm.visit && t.dataset.tab !== "room"){ dorm.visit = null; dorm.vdata = null; } }, true);

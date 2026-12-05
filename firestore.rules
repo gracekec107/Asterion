@@ -92,6 +92,43 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ── 기숙사 방 (방 꾸미기) ──
+    // 공개용 방 문서: 주인만 꾸밈 내용을 고치고, ★ 수(starN 등)는 주인이 직접 바꿀 수 없어요.
+    // 다른 학생은 '★ 문서 만들기 + ★ 수 +1'을 같은 저장에서 할 때만 ★ 칸을 바꿀 수 있어요 (같은 방에 하루 하나).
+    function starKeys() { return ['starMonth', 'starN', 'prevMonth', 'prevN', 'lastStar']; }
+    match /dormrooms/{uid} {
+      allow read: if signedIn();
+      allow create: if uid != 'staff' && isMe(uid) && !request.resource.data.keys().hasAny(starKeys());
+      allow update: if isAdmin()
+        || (isMe(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(starKeys()))
+        || (signedIn() && !isMe(uid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(starKeys())
+            && request.resource.data.lastStar is string
+            && request.resource.data.lastStar.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_' + request.auth.uid + '$')
+            && !exists(/databases/$(database)/documents/dormrooms/$(uid)/stars/$(request.resource.data.lastStar))
+            && existsAfter(/databases/$(database)/documents/dormrooms/$(uid)/stars/$(request.resource.data.lastStar))
+            && request.resource.data.starN == (resource.data.get('starMonth', '') == request.resource.data.starMonth ? resource.data.get('starN', 0) + 1 : 1)
+            && (resource.data.get('starMonth', '') == request.resource.data.starMonth
+                  ? (request.resource.data.get('prevMonth', '') == resource.data.get('prevMonth', '') && request.resource.data.get('prevN', 0) == resource.data.get('prevN', 0))
+                  : (request.resource.data.get('prevMonth', '') == resource.data.get('starMonth', '') && request.resource.data.get('prevN', 0) == resource.data.get('starN', 0))));
+      allow delete: if isMe(uid) || isAdmin();
+      // ★: 문서 이름이 '날짜_보낸 사람'이라 같은 방에 하루 하나만. 내 방에는 못 줘요
+      match /stars/{sid} {
+        allow read: if signedIn();
+        allow create: if signedIn() && !isMe(uid) && sid.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_' + request.auth.uid + '$') && request.resource.data.by == request.auth.uid;
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+      // 방명록: '날짜_쓴 사람' 이름으로 하루 한 장, 내 이름으로만, 100자까지. 방 주인·쓴 사람·운영자가 지울 수 있어요
+      match /book/{bid} {
+        allow read: if signedIn();
+        allow create: if signedIn() && byMe() && bid.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_' + request.auth.uid + '$')
+                      && request.resource.data.text is string && request.resource.data.text.size() <= 120;
+        allow update: if false;
+        allow delete: if isMe(uid) || isAdmin() || (signedIn() && resource.data.by == request.auth.uid);
+      }
+    }
+
     // ── 함께 쓰는 기능 ──
     // (Firestore는 겹치는 규칙을 '또는'으로 합치므로, 모든 문서를 여는 규칙 대신 컬렉션을 하나씩 열어요)
     // 채팅: 방 문서는 로그인한 학생 모두, 메시지는 '내 이름'으로만 새로 쓸 수 있어요 (지우기는 예전처럼 정리용으로 허용)

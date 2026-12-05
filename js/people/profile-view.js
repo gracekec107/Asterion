@@ -72,6 +72,7 @@ function profileHtml(P){
     ${self ? `<div class="row" style="justify-content:flex-end"><button class="btn mini" data-pgo="room">개인실로 가기</button></div>`
       : `<div class="row" style="gap:6px;justify-content:flex-end;flex-wrap:wrap">
         ${relButton(st.id)}
+        <button class="btn mini" data-dorm-visit="${esc(st.id)}">🏠 방 구경</button>
         <button class="btn mini" data-chat-dm="${esc(st.id)}">대화</button>
         ${friend ? `<button class="btn mini" data-gift-to="${esc(st.id)}">선물</button><button class="btn mini" data-duo="invite" data-id="${esc(st.id)}">인연의 미궁 초대</button>` : ""}
       </div>`}

@@ -1,5 +1,6 @@
 /* ---- 개인실 ---- */
 function roomView(){
+  if (typeof dorm !== "undefined" && dorm.visit) return dormVisitView();   // 다른 학생 방 구경 중
   const h = HOUSES[me.house];
   const need = expNeed(me.level);
   return `<section class="stack">
