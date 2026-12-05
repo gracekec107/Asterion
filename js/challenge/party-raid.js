@@ -308,7 +308,6 @@ async function rpFinish(early){
   gainExp(exp); me.gold += gold; addPts(15); bump("raidTry");
   b.reward = `내가 준 피해 ${dmg.toLocaleString()}${b.order.length > 1 ? ` · 파티 전체 ${party.toLocaleString()}` : ""} · 경험치 +${exp} · 금화 +${gold}${killed ? " · ✦ 보스 토벌! 레이드 탭에서 보상을 받으세요" : ""}`;
   { const fs = festGain(3); if (fs) b.reward += ` · 🌠 조각 +${fs}`; }
-  { const lw = lnGain(2); if (lw) b.reward += ` · ✦ 심지 +${lw}`; }
   pushLog(`레이드 ${b.order.length > 1 ? `파티(${b.order.length}명) ` : ""}도전: 피해 ${dmg.toLocaleString()}`);
   levelCheck(); save();
   try {

@@ -177,15 +177,14 @@ function raceGhostChoices(){
 /* ----- 경주 화면 (화면 전체를 덮는 창: 지도 화면이 다시 그려져도 경주가 끊기지 않는다) ----- */
 async function raceStart(){
   if (!me || rc.run || battle || pendingEvent) return;
-  const EXM = rc.examMode, C = EXM ? examFlyCourse() : raceCourse(raceWid()), fx = EXM ? { ...raceStatsFx(), gmax:100 } : raceStatsFx(), s = raceNew(C, fx);
+  const C = raceCourse(raceWid()), fx = raceStatsFx(), s = raceNew(C, fx);
   // 고스트 준비
-  const ch = EXM ? [] : raceGhostChoices(), sel = ch.find(c => c.k === rc.ghostSel) || ch[0]; let ghost = null;
+  const ch = raceGhostChoices(), sel = ch.find(c => c.k === rc.ghostSel) || ch[0]; let ghost = null;
   if (sel && sel.k === "me"){ const R = myRace(); ghost = R.ghost ? { name:"내 최고", g:R.ghost, t:R.best } : null; }
   else if (sel && sel.uid){ const gd = await raceGhostLoad(sel.uid); if (gd && Array.isArray(gd.g)) ghost = { name:(rc.list.find(x => x.id === sel.uid) || {}).name || "고스트", g:gd.g, t:gd.t }; }
-  const rewarded = !EXM && raceRunsToday() < RACE_DAILY && me.fatigue <= 100 - RACE_FAT;
-  rc.run = { C, s, ghost, rewarded, exam:!!EXM, phase:"count", cd:3, paused:false, last:0, res:null };
+  const rewarded = raceRunsToday() < RACE_DAILY && me.fatigue <= 100 - RACE_FAT;
+  rc.run = { C, s, ghost, rewarded, phase:"count", cd:3, paused:false, last:0, res:null };
   raceOverlay(); rc.last = performance.now(); cancelAnimationFrame(rc.raf); rc.raf = requestAnimationFrame(raceLoop);
-  if (EXM){ const kk = document.querySelector("#race-ov .racekeys"); if (kk) kk.innerHTML = kk.innerHTML.replace(/<kbd>R<\/kbd>[^·<]*·\s*/, ""); }
 }
 function raceOverlay(){
   let ov = document.getElementById("race-ov"); if (ov) ov.remove();
@@ -277,7 +276,7 @@ function raceHud(){
     // 고스트와의 차이: 고스트가 지금 내 위치를 지난 시각과 비교
     let gtAt = null; const n = run.ghost.g.length / 2; for (let k = 0; k < n; k++) if (run.ghost.g[k*2] >= s.x){ gtAt = k * RACE_SAMPLE; break; }
     const diff = gtAt == null ? null : s.t - gtAt; gt.innerHTML = diff == null ? `👻 ${esc(run.ghost.name)}` : `👻 ${esc(run.ghost.name)}보다 <b style="color:${diff > 0 ? "#ff9a8a" : "#8fe0a8"}">${diff > 0 ? "+" : "−"}${Math.abs(diff).toFixed(1)}초</b>`;
-  } else { gEl.hidden = true; gt.textContent = run.exam ? "📝 비행 수업 실기" : run.rewarded ? `오늘 보상 ${raceRunsToday() + 1} / ${RACE_DAILY}판째` : "연습 경주 (보상 없음)"; }
+  } else { gEl.hidden = true; gt.textContent = run.rewarded ? `오늘 보상 ${raceRunsToday() + 1} / ${RACE_DAILY}판째` : "연습 경주 (보상 없음)"; }
   raceGauges();
   { const b = $i("rh-mg"), M = RACE_MAGIC[me.house] || RACE_MAGIC.pyra; if (b){
       const st = s.mgOn > 0 ? `${s.mgOn.toFixed(1)}초` : s.mgLeft <= 0 ? "다 썼어요" : s.mgCd > 0 ? `${Math.ceil(s.mgCd)}초 뒤` : `${M.nm}${innerWidth >= 900 ? " · E" : ""}`;
@@ -287,8 +286,7 @@ function raceHud(){
   const fl = $i("rh-flash"); if (fl){ fl.textContent = s.flashT > 0 ? s.flash : ""; fl.style.opacity = Math.min(1, s.flashT * 2); }
   const tip = $i("rh-tip"); if (tip) tip.style.opacity = s.t < 4 ? 1 : 0;
   const live = $i("rh-live");
-  if (live && run.exam){ if (!run.liveAt){ run.liveAt = 1; live.innerHTML = `<div class="muted" style="font-size:12.5px">시험 중이라 순위표는 끝난 뒤에 보여요.</div>`; } }
-  else if (live && (!run.liveAt || s.t - run.liveAt > .5)){ run.liveAt = s.t;
+  if (live && (!run.liveAt || s.t - run.liveAt > .5)){ run.liveAt = s.t;
     const est = s.x > 60 ? s.t / s.x * C.len * 1000 : 0, top = raceSorted(rc.list).filter(x => x.id !== online.uid).slice(0, 6);
     const rows = top.map(x => ({ nm:x.name, h:x.house, t:x.t })); if (est) rows.push({ me:1, nm:me.name, t:est }); rows.sort((a, b) => a.t - b.t);
     live.innerHTML = rows.slice(0, 7).map((x, i) => `<div class="rk${x.me ? " me" : ""}"><span>${x.me ? "▶" : i + 1} · ${esc(x.nm || "학생")}${x.me ? " (나)" : ""}</span><b class="num">${x.me ? "예상 " : ""}${raceFmt(x.t)}</b></div>`).join("") || `<div class="muted" style="font-size:12.5px">아직 이번 주 기록이 없어요. 첫 기록의 주인공이 되어 보세요!</div>`;
@@ -370,7 +368,6 @@ function raceDraw(){
 function raceFinish(){
   const run = rc.run, s = run.s, C = run.C, R = myRace(), ms = Math.round(s.t * 1000);
   run.phase = "done";
-  if (run.exam){ examFlyFinish(run); return; }
   const lines = [], prevBest = R.best, newBest = !prevBest || ms < prevBest, medal = raceMedalOf(C, ms), legit = true;   // 속도 제한으로 기록을 거르지 않는다 (운영자 요청)
   bump("raceRun");
   if (run.rewarded){
@@ -425,9 +422,9 @@ document.addEventListener("keydown", ev => {
   const run = rc.run; if (!run) return;
   const k = ev.key, low = k.length === 1 ? k.toLowerCase() : k;
   if (["ArrowUp", "ArrowDown", " ", "w", "s"].includes(low)) ev.preventDefault();
-  if (run.phase === "done"){ if (run.exam){ if (k === "Escape"){ raceClose(); rc.examMode = null; } return; } if (low === "r") { raceClose(); raceStart(); } if (k === "Escape") raceClose(); return; }
+  if (run.phase === "done"){ if (low === "r") { raceClose(); raceStart(); } if (k === "Escape") raceClose(); return; }
   if (k === "Escape"){ racePause(!run.paused); return; }
-  if (low === "r" && !ev.repeat){ if (run.exam) return; raceClose(); raceStart(); return; }
+  if (low === "r" && !ev.repeat){ raceClose(); raceStart(); return; }
   if (k === "ArrowUp" || low === "w") run.s.up = true;
   if (k === "ArrowDown" || low === "s") run.s.dn = true;
   if (k === " "){ run.s.dash = true; const b = document.getElementById("rh-ds"); if (b) b.classList.add("on"); }
@@ -504,12 +501,11 @@ function raceView(){
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-race]"); if (!b || b.disabled || !me) return;
   const k = b.dataset.race;
-  if (k === "go"){ rc.examMode = null; raceStart(); }
-  else if (k === "examagain"){ const pv = rc.examMode && rc.examMode.preview; raceClose(); rc.examMode = null; examStart("wed", !!pv); }
+  if (k === "go") raceStart();
   else if (k === "ghost"){ rc.ghostSel = b.dataset.k; render(); }
   else if (k === "scope"){ rc.scope = b.dataset.k; render(); }
   else if (k === "claim") raceClaimRank();
   else if (k === "resume") racePause(false);
-  else if (k === "retry"){ if (rc.run && rc.run.exam){ const pv = rc.examMode && rc.examMode.preview, done = rc.run.phase === "done"; raceClose(); rc.examMode = null; if (!done && !pv) examFinish("wed", 0, { quit:true }); if (pv || examTriesLeft("wed") > 0) examStart("wed", !!pv); } else { raceClose(); raceStart(); } }
-  else if (k === "quit"){ const ex = rc.run && rc.run.exam && rc.run.phase !== "done" && !(rc.examMode && rc.examMode.preview); raceClose(); rc.examMode = null; if (ex) examFinish("wed", 0, { quit:true }); }
+  else if (k === "retry"){ raceClose(); raceStart(); }
+  else if (k === "quit") raceClose();
 });

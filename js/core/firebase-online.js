@@ -173,7 +173,7 @@ async function connect(){
       }
       else { me = null; draft = null;
         try { const rm = await db.doc("removed/" + user.uid).get(); online.removed = !!(rm && rm.exists); } catch(e){ online.removed = false; } }
-      startRoster(db); startBeat(); startPresence(user.uid); startFriends(db, user.uid); startChat(db, user.uid); startRaid(db); startFest(db); setTimeout(() => { if (me && typeof lnShown === "function" && lnShown() && Date.now() >= LN.start) lnReplyWatch(true); }, 3000); startDuo(db, user.uid); startRp(db, user.uid); startClub(db, user.uid); startGifts(db, user.uid); bnStart(db, user.uid); startMarket(db, user.uid); startNotices(db, user.uid);
+      startRoster(db); startBeat(); startPresence(user.uid); startFriends(db, user.uid); startChat(db, user.uid); startRaid(db); startFest(db); startDuo(db, user.uid); startRp(db, user.uid); startClub(db, user.uid); startGifts(db, user.uid); bnStart(db, user.uid); startMarket(db, user.uid); startNotices(db, user.uid);
       authReady = true; online.ready = true; tab = pendingEvent ? "day" : "room";
       render();
     });

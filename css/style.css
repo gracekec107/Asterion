@@ -136,9 +136,6 @@ html,body{overflow-anchor:none}   /* 배너 높이 보정은 직접 한다 (브�
 .rpside.many .fighter{padding:10px}
 .rpside.many .fighter h3{font-size:15px}
 .rpside.many .bars{font-size:11px;gap:3px 6px}
-.lnhero{border-top-color:#3d4a8a;background:radial-gradient(120% 140% at 100% 0%, #1b2246 0%, var(--ink-2) 60%)}
-.lnnights{display:flex;gap:4px;margin-top:6px}.lnnights i{width:14px;height:14px;border-radius:50%;border:1px solid var(--ink-3);background:transparent}.lnnights i.on{background:var(--brass);border-color:var(--brass);box-shadow:0 0 8px rgba(214,175,96,.6)}.lnnights i.today{outline:1px dashed var(--vellum-dim);outline-offset:2px}
-.lnwall{display:flex;flex-wrap:wrap;gap:8px}.lnwish{display:flex;flex-direction:column;gap:2px;padding:7px 10px;border-radius:10px;border:1px solid var(--ink-3);border-left:3px solid var(--brass);background:rgba(255,255,255,.02);font-size:13.5px;max-width:100%;overflow-wrap:anywhere}
 /* 금지된 실험실 */
 .labhero{border-color:color-mix(in srgb,#6fbf8a 40%,var(--ink-3));background:linear-gradient(160deg,color-mix(in srgb,#1d4a3a 40%,var(--ink-2)),var(--ink-2) 65%)}
 .labhp{height:12px;border-radius:7px;background:var(--ink);border:1px solid var(--ink-3);overflow:hidden;margin-top:4px}
@@ -221,7 +218,6 @@ body.racing{overflow:hidden}
 .ttslot.on{border-style:solid;border-color:var(--brass-deep);background:color-mix(in srgb,var(--brass) 8%,var(--ink));cursor:pointer}
 .ttslot .num{font-size:11px;color:var(--vellum-dim)}.ttslot b{font-weight:600;overflow-wrap:anywhere}.ttslot small{font-size:11px;color:var(--vellum-dim)}
 .ttreport{border-color:var(--brass-deep)}
-.lnwish.torn{opacity:.55;border-style:dashed}.lnwish.open{flex-basis:100%;border-color:var(--brass)}
 .bondchip{border-color:var(--brass-deep);color:var(--brass)}
 .bondline{font-size:13px;margin-top:6px;padding:6px 10px;border:1px solid var(--brass-deep);border-radius:var(--r);background:#231f14}
 .dreambox{background:radial-gradient(120% 140% at 100% 0%, #1d2140 0%, var(--ink) 60%);border:1px solid var(--ink-3);border-left:3px solid var(--luna);border-radius:var(--r);padding:12px 14px;gap:10px}
@@ -714,7 +710,7 @@ input, select, textarea{box-sizing:border-box}
 :root[data-theme="light"] .btn.primary .d{color:#f6eedb}
 :root[data-theme="light"] .btn.danger{color:#fff}
 :root[data-theme="light"] .btn.ult{background:linear-gradient(180deg,#f4e7c4,#ece5d6)}
-:root[data-theme="light"] .btn .fxl i,:root[data-theme="light"] .lnwish{background:rgba(0,0,0,.025)}
+:root[data-theme="light"] .btn .fxl i{background:rgba(0,0,0,.025)}
 :root[data-theme="light"] .steps li.cur .num,:root[data-theme="light"] .clschip.c8{color:#fff}
 :root[data-theme="light"] .tag.bad{border-color:#e6b9b2}
 :root[data-theme="light"] .tag.good{border-color:#a9d4b7}
@@ -739,7 +735,6 @@ input, select, textarea{box-sizing:border-box}
 :root[data-theme="light"] .dreambox{background:radial-gradient(120% 140% at 100% 0%,#e4e3f4 0%,var(--ink) 60%)}
 :root[data-theme="light"] .towerhero,:root[data-theme="light"] .hatch{background:radial-gradient(120% 140% at 50% 0%,#f2e5c2 0%,var(--ink-2) 60%)}
 :root[data-theme="light"] .festhero{background:radial-gradient(120% 140% at 100% 0%,#e5e0f6 0%,var(--ink-2) 60%)}
-:root[data-theme="light"] .lnhero{background:radial-gradient(120% 140% at 100% 0%,#dfe4f6 0%,var(--ink-2) 60%)}
 :root[data-theme="light"] .clubhero,:root[data-theme="light"] .contest-head,:root[data-theme="light"] .giftbox,:root[data-theme="light"] .tutwel{background:radial-gradient(120% 140% at 100% 0%,#f2e6cc 0%,var(--ink-2) 55%)}
 :root[data-theme="light"] .boss{background:radial-gradient(120% 140% at 0% 0%,#f5e0dc 0%,var(--ink-2) 55%)}
 :root[data-theme="light"] .duohero{background:radial-gradient(120% 140% at 100% 0%,#ece2f1 0%,var(--ink-2) 60%)}

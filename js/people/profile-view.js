@@ -121,7 +121,7 @@ async function adminDeleteStudent(uid){
   await del(db.doc(`towers/${seasonId(Date.now())}/r/${uid}`));
   await del(db.doc(`fishing/${seasonId(Date.now())}/r/${uid}`));
   for (const rid of [raidIdFor(), raidIdFor(weekStart(Date.now()) - 1000)]) await del(db.doc(`raids/${rid}/hits/${uid}`));
-  for (const fid of [festIdFor(), festPrevId(), LN_ID, "ESCAPE-2026"]) await del(db.doc(`festivals/${fid}/c/${uid}`));
+  for (const fid of [festIdFor(), festPrevId(), "LONGNIGHT-2026", "ESCAPE-2026"]) await del(db.doc(`festivals/${fid}/c/${uid}`));
   // 같은 계정으로 다시 만들지 못하게 표시를 남긴다 (Firestore의 removed 문서를 지우면 다시 허용)
   try { await db.doc("removed/" + uid).set({ at:Date.now(), by:online.uid, name }); } catch(e){ fails.push((e && e.code) || "오류"); }
   await del(db.doc("roster/" + uid));

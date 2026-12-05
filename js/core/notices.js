@@ -92,8 +92,6 @@ function adminGiftPanel(){
     <div class="stack" style="gap:4px"><span class="muted" style="font-size:12.5px">요리 재료 · 작물과 재료 (정원과 부엌)</span>
       <div class="agrid">${Object.entries(SEEDS).map(([k, S]) => num("ag-crop-" + k, `${S.ic} ${S.name}`, 999)).join("")}
         ${["water", "moss", "nectar"].filter(k => MATS[k]).map(k => num("ag-mat-" + k, MATS[k].name, 999)).join("")}</div></div>
-    <div class="stack" style="gap:4px"><span class="muted" style="font-size:12.5px">이벤트 · 가장 긴 밤</span>
-      <div class="agrid">${num("ag-wick", "🕯️ 별빛 심지", 9999)}</div></div>
     <div class="stack" style="gap:4px"><span class="muted" style="font-size:12.5px">스탯 올리기 · 지금 스탯에 더해져요 (빼려면 −, 비우면 그대로)</span>
       <div class="agrid">${Object.entries(STATS).map(([k, nm]) => `<label class="stack" style="gap:3px;font-size:12.5px"><span class="muted">${nm}</span><input type="number" id="ag-st-${k}" min="-99" max="99" placeholder="+0" value="${esc(A.v["ag-st-" + k] ?? "")}" style="max-width:none"></label>`).join("")}
         <label class="stack" style="gap:3px;font-size:12.5px"><span class="muted">능력치 포인트 (직접 분배)</span><input type="number" id="ag-st-pts" min="-99" max="99" placeholder="+0" value="${esc(A.v["ag-st-pts"] ?? "")}" style="max-width:none"></label></div></div>
@@ -125,7 +123,6 @@ async function sendAdminGift(){
   const dust = n("ag-dust", 999); if (dust) g.mats.dust = dust;
   ["water", "moss", "nectar"].forEach(k => { const c = n("ag-mat-" + k, 999); if (c && MATS[k]) g.mats[k] = c; });
   const crops = {}; Object.keys(SEEDS).forEach(k => { const c = n("ag-crop-" + k, 999); if (c) crops[k] = c; }); if (Object.keys(crops).length) g.crops = crops;
-  const wick = n("ag-wick", 9999); if (wick) g.wick = wick;
   if (item && ITEMS[item] && n("ag-itemn", 999)) g.items[item] = n("ag-itemn", 999);
   const egg = val("ag-egg"); if (egg && EGGS[egg] && n("ag-eggn", 99)) g.eggs = { [egg]:n("ag-eggn", 99) };
   if (sp && PET_SP[sp]) g.pet = { sp, name:(val("ag-pname") || PET_SP[sp].name).slice(0, 12), lv:Math.min(PET_MAX_LV, Math.max(1, n("ag-plv", PET_MAX_LV) || 1)) };
@@ -139,7 +136,7 @@ async function sendAdminGift(){
   for (const k in STATS){ const d = sd("ag-st-" + k); if (d) stats[k] = d; }
   const pts = sd("ag-st-pts");
   if (Object.keys(stats).length || pts){ g.fix = { ...(g.fix || {}) }; if (Object.keys(stats).length) g.fix.stats = stats; if (pts) g.fix.points = pts; }
-  if (!g.gold && !g.potions && !g.mana && !Object.keys(g.mats).length && !g.crops && !g.wick && !Object.keys(g.items).length && !(g.eggs && Object.keys(g.eggs).length) && !g.pet && !g.fix){ A.err = "보낼 것을 하나 이상 골라 주세요."; render(); return; }
+  if (!g.gold && !g.potions && !g.mana && !Object.keys(g.mats).length && !g.crops && !Object.keys(g.items).length && !(g.eggs && Object.keys(g.eggs).length) && !g.pet && !g.fix){ A.err = "보낼 것을 하나 이상 골라 주세요."; render(); return; }
   const who = to === online.uid ? me.name : (opponents().find(o => o.id === to) || {}).name || to;
   A.busy = true; render();
   try { await online.db.collection("gifts").add(g); A.v = {}; A.ok = `${who}에게 보냈어요: ${giftSummary(g).replace(/<[^>]+>/g, "")}`; }

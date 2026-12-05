@@ -50,7 +50,6 @@ async function cxFinish(b, early){
   const cleared = b.result ? CX_STAGES.length : b.stage, L = me.level, rw = cxReward(cleared, L, !!b.result), extra = [];
   if (cleared) giveRw(rw); else gainExp(20 + L * 5);
   if (b.result){ bump("cxClear"); if (Math.random() < .25){ addEgg("star"); extra.push("✨ 별빛 알"); } }
-  { const lw = cleared ? lnGain(2) : 0; if (lw) extra.push(`✦ 별빛 심지 +${lw}`); }
   b.reward = `${b.result ? `${CX_NAME} 원정 성공!` : cleared ? `${cleared}단계까지 돌파` : "1단계를 넘지 못했어요"} · ${cleared ? rwText(rw) : `경험치 ${20 + L * 5}`}${extra.length ? " · " + extra.join(" · ") : ""}
     <div class="muted" style="font-size:13px;margin-top:4px">오늘 원정 ${cxRunsToday()} / ${CX_DAILY}</div>`;
   pushLog(`클럽 원정 ${CX_NAME}: ${b.result ? "성공" : `${cleared}단계까지`}`);

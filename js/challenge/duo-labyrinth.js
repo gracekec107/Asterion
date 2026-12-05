@@ -392,14 +392,12 @@ function duoFinish(){
     bump("duoWin"); me.duoWith = me.duoWith || {}; me.duoWith[partnerId] = (me.duoWith[partnerId] || 0) + 1;
     b.reward += `<div style="font-size:13px;margin-top:4px;color:var(--brass)">${esc(pn)}와(과) 함께 돌파한 횟수 ${me.duoWith[partnerId]}번</div>` + bondHtml;
     { const fs = festGain(6); if (fs) b.reward += `<div style="font-size:13px;margin-top:4px">🌠 별똥별 조각 +${fs}</div>`; }
-    { const lw = lnGain(3); if (lw) b.reward += `<div style="font-size:13px;margin-top:4px">✦ 별빛 심지 +${lw}</div>`; }
     pushLog(`${pn}와(과) 인연의 미궁 돌파`);
   } else {
     const exp = 20 + b.floor * (15 + L*6); gainExp(exp); levelCheck();
     b.reward = `${b.floor ? `${b.floor}층까지 돌파` : "1층을 넘지 못했어요"} · 경험치 ${exp}`;
     if (b.floor > 0) b.reward += bondRewardHtml(partnerId, pn, b.floor * BOND_FLOOR);
     { const fs = festGain(b.floor); if (fs) b.reward += `<div style="font-size:13px;margin-top:4px">🌠 별똥별 조각 +${fs}</div>`; }
-    { const lw = lnGain(b.floor); if (lw) b.reward += `<div style="font-size:13px;margin-top:4px">✦ 별빛 심지 +${lw}</div>`; }
     pushLog(`${pn}와(과) 인연의 미궁 ${b.floor + 1}층에서 후퇴`);
   }
   save();

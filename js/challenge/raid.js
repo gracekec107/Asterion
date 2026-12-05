@@ -155,7 +155,6 @@ async function finishRaidFight(byTime){
   addLog(byTime ? `${RAID_TURNS}턴이 지났다. 이번 도전에서 ${dmg.toLocaleString()} 피해!` : `쓰러졌지만 ${dmg.toLocaleString()} 피해를 남겼다.`, "s");
   battle.reward = `레이드 피해 ${dmg.toLocaleString()} · 경험치 +${exp} · 금화 +${gold}${killed ? " · ✦ 보스 토벌! 레이드 탭에서 보상을 받으세요" : ""}`;
   { const fs = festGain(3); if (fs) battle.reward += ` · 🌠 조각 +${fs}`; }
-  { const lw = lnGain(2); if (lw) battle.reward += ` · ✦ 심지 +${lw}`; }
   pushLog(`레이드 도전: 피해 ${dmg.toLocaleString()}`);
   levelCheck(); save(); render();
   try {

@@ -28,7 +28,6 @@ function ttTick(){
     bump("act:" + t.id); bump("actAny"); addPts(5);
     let res = A.run(t);
     { const fs = festGain(Math.min(FEST_CAP, Math.ceil(A.min / 15))); if (fs) res += `, 🌠 별똥별 조각 +${fs}`; }
-    { const lw = lnGain(Math.min(8, Math.ceil(A.min / 15))); if (lw) res += `, ✦ 별빛 심지 +${lw}`; }
     const pm = petOnActivity(t.id); if (pm) res += `, ${pm}`;
     pushLog(`십자 회랑: ${A.name} (${res}) · 시간표`);
     levelCheck();
@@ -186,7 +185,6 @@ function resolveActivity(id, place, task){
   let res = A.run(task) || "";
   if (!CLASS_IDS.includes(id)){ const ex = actExp(A, task); if (ex){ gainExp(ex); res = res ? `${res}, 경험치 +${ex}` : `경험치 +${ex}`; } }
   { const fs = festGain(Math.min(FEST_CAP, Math.ceil(((task && task.h) ? task.h * 60 : A.min) / 15))); if (fs) res += `, 🌠 별똥별 조각 +${fs}`; }
-  { const lw = lnGain(Math.min(8, Math.ceil(((task && task.h) ? task.h * 60 : A.min) / 15))); if (lw) res += `, ✦ 별빛 심지 +${lw}`; }
   if (sc.bonus) res += `, ${sc.bonus()}`;
   const petMsg = petOnActivity(id); if (petMsg) res += `, ${petMsg}`;
   pushLog(`${placeName(place)}: ${A.name} (${res})`);

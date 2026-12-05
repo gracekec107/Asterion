@@ -307,7 +307,6 @@ function dayView(){
     <div class="panel stack">
       <div><div class="label">현재 위치</div><h2 style="font-size:22px;margin-top:2px">${placeName(mapSel)}</h2><p class="muted" style="margin:4px 0 0">${p.desc}</p></div>
       ${p.goto ? `<button class="btn primary" data-tab="${p.goto}">${p.name} 들어가기</button>` : `
-      ${lnOn() ? `<div class="notice festnote" style="border-color:#3d4a8a">🕯️ <b>가장 긴 밤</b>이에요! ${lnLitToday() ? "오늘의 등불을 밝혔어요." : "오늘의 등불을 아직 밝히지 않았어요."} 활동·전투에서 별빛 심지를 주워 학원의 등불을 밝혀요${lnNight() ? " (지금은 밤 · 심지 2배)" : ""}. <button class="linkbtn" data-tab="night">가장 긴 밤 가기</button></div>` : ""}
       ${festOn() ? `<div class="notice festnote">🌠 <b>별똥별 축제</b> 중이에요! 활동을 마치면 15분마다 별똥별 조각을 1개씩 주워요. <button class="linkbtn" data-tab="fest">축제 보기</button></div>` : ""}
       ${me.ttReport ? ttReportHtml() : ""}
       ${me.task ? taskPanel() : ""}

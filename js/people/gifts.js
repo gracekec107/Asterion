@@ -32,7 +32,6 @@ function giftSummary(g){
   for (const k in g.items || {}) if (g.items[k] && ITEMS[k]) p.push(`${ITEMS[k].name} ${g.items[k]}`);
   for (const k in g.eggs || {}) if (g.eggs[k] && EGGS[k]) p.push(`${EGGS[k].icon} ${EGGS[k].name} ${g.eggs[k]}`);
   if (g.admin) for (const k in g.crops || {}) if (g.crops[k] && SEEDS[k]) p.push(`${SEEDS[k].ic} ${SEEDS[k].name} ${g.crops[k]}`);
-  if (g.admin && g.wick) p.push(`🕯️ 별빛 심지 ${g.wick}`);
   if (g.admin && g.fix && g.fix.level) p.push(`레벨 ${Math.round(g.fix.level)}(으)로 맞춤`);
   if (g.admin && g.fix && g.fix.weapon && WEAPONS[g.fix.weapon.id]) p.push(`무기 「${WEAPONS[g.fix.weapon.id].name} +${Math.round(g.fix.weapon.lv || 0)}」`);
   for (const sl of ["robe", "acc"]) if (g.admin && g.fix && g.fix[sl] && GEAR[sl][g.fix[sl].id]) p.push(`${SLOT_NAME[sl]} 「${GEAR[sl][g.fix[sl].id].name} +${Math.round(g.fix[sl].lv || 0)}」`);
@@ -148,7 +147,6 @@ async function takeGift(id){
   for (const k in g.eggs || {}) if (EGGS[k]){ const n = Math.max(0, Math.min(99, Math.round(Number(g.eggs[k]) || 0))); if (n) addEgg(k, n); }
   me.potions += Math.max(0, Number(g.potions)||0); me.manaPotions = (me.manaPotions||0) + Math.max(0, Number(g.mana)||0);
   if (g.admin && g.crops){ const F = farm(); for (const k in g.crops) if (SEEDS[k]){ const c = Math.max(0, Math.min(999, Math.round(Number(g.crops[k]) || 0))); if (c) F.crops[k] = (F.crops[k] || 0) + c; } }
-  if (g.admin && g.wick){ const c = Math.max(0, Math.min(9999, Math.round(Number(g.wick) || 0))); if (c){ myLn().wick += c; pushLog(`운영자 선물: 별빛 심지 ${c}`); } }
   if (g.admin && g.fix && g.fix.level){
     const lv = Math.max(1, Math.min(200, Math.round(Number(g.fix.level) || 1)));
     if (lv !== me.level){ me.level = lv; me.exp = 0; pushLog(`운영자 보정: 레벨 ${lv}`); }
@@ -179,9 +177,9 @@ async function takeGift(id){
       for (const k in STATS) me.stats[k] = Math.max(1, (Number(me.stats[k]) || 0) + d);
       me.awaken = to; me.awkCd = 0; pushLog(`운영자 보정: 성좌 각성 ${to}단계 「${AWAKEN_NAMES[to]}」 (모든 능력치 ${d > 0 ? "+" : ""}${d})`); }
   }
-  // 운영자가 주는 칭호: 조건과 상관없이 바로 얻는다 (가장 긴 밤의 새벽은 보상 기록도 함께 맞춘다)
+  // 운영자가 주는 칭호: 조건과 상관없이 바로 얻는다
   if (g.admin && g.fix && g.fix.title){ const t = TITLES.find(x => x.id === g.fix.title);
-    if (t){ me.titles = me.titles || []; if (t.id === "ln_dawn" && !cnt("lnGoal")) bump("lnGoal");
+    if (t){ me.titles = me.titles || [];
       if (!me.titles.includes(t.id)){ me.titles.push(t.id); pushLog(`운영자 선물: 칭호 「${titleName(t)}」`); } } }
   if (g.admin && g.fix && g.fix.stats){
     me.stats = me.stats || {}; const ch = [];

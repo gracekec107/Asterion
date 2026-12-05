@@ -22,7 +22,8 @@ function migrateNoEsc(){
   if (me.tab === "escape") me.tab = null;
   if (ch) setTimeout(() => { if (me) save(); }, 2000);
 }
-function migrateTime(){ if (!me) return; if (typeof levelCheck === "function" && me.exp >= expNeed(me.level)){ const lv0 = me.level; levelCheck(); if (me.level > lv0) setTimeout(() => { if (me) save(); }, 1500); } migrateTut(); migrateSpi(); migrateNoEsc(); migrateNoCharms(); if (me.trait === "virgo" && typeof virgoSync === "function" && virgoSync()) setTimeout(() => { if (me) save(); toast("♍ 처녀자리 보너스가 생겼어요. 지난 5레벨마다 1점씩 받았어요."); }, 1500); if (!me.enrolledAt) me.enrolledAt = Date.now() - ((me.day||1)-1)*DAY_MS; if (!me.fatigueAt) me.fatigueAt = Date.now(); }
+function migrateTime(){ if (!me) return; delete me.ln; delete me.exam;   /* 끝난 이벤트(가장 긴 밤·신학기 테스트) 진행 데이터 정리 · 칭호와 횟수 기록은 남는다 */
+  if (typeof levelCheck === "function" && me.exp >= expNeed(me.level)){ const lv0 = me.level; levelCheck(); if (me.level > lv0) setTimeout(() => { if (me) save(); }, 1500); } migrateTut(); migrateSpi(); migrateNoEsc(); migrateNoCharms(); if (me.trait === "virgo" && typeof virgoSync === "function" && virgoSync()) setTimeout(() => { if (me) save(); toast("♍ 처녀자리 보너스가 생겼어요. 지난 5레벨마다 1점씩 받았어요."); }, 1500); if (!me.enrolledAt) me.enrolledAt = Date.now() - ((me.day||1)-1)*DAY_MS; if (!me.fatigueAt) me.fatigueAt = Date.now(); }
 migrateTime();
 render();
 connect();

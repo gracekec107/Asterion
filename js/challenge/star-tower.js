@@ -58,7 +58,6 @@ function finishTower(win){
       const g = 10 + n * 3; me.gold += g; gainExp(15 + n * 5); txt += ` · 금화 +${g} · 경험치 +${15 + n * 5}`;
     }
     { const fs = festGain(2); if (fs) txt += ` · 🌠 조각 +${fs}`; }
-    { const lw = lnGain(1); if (lw) txt += ` · ✦ 심지 +${lw}`; }
     battle.reward = txt;
     addLog(`${n}층을 돌파했다! 위층으로 이어지는 계단에 별빛이 켜진다.`, "s");
     towerPush();

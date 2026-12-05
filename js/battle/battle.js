@@ -381,7 +381,6 @@ function endBattle(win){
       addMats(drops);
       battle.reward = `경험치 +${exp} · 금화 +${gold} · 재료: ${matSummary(drops)}`;
       { const fs = festGain(battle.deep ? 3 : 2); if (fs) battle.reward += ` · 🌠 조각 +${fs}`; }
-      { const lw = lnGain(1); if (lw) battle.reward += ` · ✦ 심지 +${lw}`; }
       pushLog(`${foe.name} 토벌 성공`);
     } else {
       const exp = 10; gainExp(exp); bump("loss");
