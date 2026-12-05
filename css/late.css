@@ -1,0 +1,16 @@
+      @page{size:A4;margin:16mm 14mm}
+      *{box-sizing:border-box}
+      body{margin:0;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-size:11pt;line-height:1.55;color:#1d1d1f;background:#fff}
+      header{border-bottom:2px solid #8d6f2a;padding-bottom:8px;margin-bottom:6px}
+      header h1{font-size:16pt;margin:0 0 2px;font-family:"Nanum Myeongjo","AppleMyungjo",serif}
+      header p{margin:0;color:#666;font-size:9.5pt}
+      h2{font-size:9.5pt;font-weight:600;color:#8d6f2a;margin:14px 0 6px;padding-bottom:2px;border-bottom:1px solid #e6dcc4}
+      .m{margin:0 0 7px;break-inside:avoid;page-break-inside:avoid}
+      .h{display:flex;gap:8px;align-items:baseline;font-size:9.5pt}
+      .h b{font-weight:700}
+      .h span{color:#888;font-size:8.5pt}
+      .me .h b{color:#8d6f2a}
+      .t{white-space:pre-wrap;word-break:break-word;padding-left:2px}
+      .sys{text-align:center;color:#888;font-size:9pt;margin:6px 0}
+      footer{margin-top:16px;color:#999;font-size:8.5pt;text-align:center}
+    

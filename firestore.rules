@@ -1,0 +1,123 @@
+rules_version = '2';
+// 아스테리온 마법학원 · Firestore 보안 규칙
+// 운영자: Firestore의 admins 컬렉션에 "운영자 UID" 이름으로 문서를 하나 만들면 운영자가 돼요.
+// 운영진: 고정 ID "staff"를 쓰는 가상 계정이에요. 실제 로그인 계정이 아니며, 운영자만 '운영진' 이름으로 메시지를 보낼 수 있어요.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    // 새로 쓰는 메시지가 '내 이름'으로만 쓰였는지 (운영진·다른 학생 사칭 방지)
+    function byMe() { return request.resource.data.by == request.auth.uid; }
+
+    // 학생 저장본과 학생 명부: 읽기는 로그인한 학생 모두, 쓰기는 본인 또는 운영자 (가상 계정 staff는 아무도 못 만듦)
+    // 입학(학생 문서를 처음 만들기)은 입학 추천 코드가 있어야 해요:
+    //   아직 안 쓴 코드여야 하고, 같은 저장에서 그 코드를 '내가 썼다'고 표시해야 해요. (운영자는 코드 없이 입학 가능)
+    function inviteOk(uid) {
+      let code = request.resource.data.get('invite', '');
+      return code is string && code.size() > 0
+        && get(/databases/$(database)/documents/invites/$(code)).data.used == false
+        && getAfter(/databases/$(database)/documents/invites/$(code)).data.usedBy == uid;
+    }
+    match /students/{uid} {
+      allow read: if signedIn();
+      allow create: if uid != 'staff' && (isAdmin() || (isMe(uid) && inviteOk(uid)));
+      allow update, delete: if uid != 'staff' && (isMe(uid) || isAdmin());
+    }
+    // 명부는 입학한 학생(학생 문서가 있는 학생)만 올릴 수 있어요
+    match /roster/{uid} {
+      allow read: if signedIn();
+      allow create: if uid != 'staff' && (isAdmin() || (isMe(uid) && existsAfter(/databases/$(database)/documents/students/$(uid))));
+      allow update, delete: if uid != 'staff' && (isMe(uid) || isAdmin());
+    }
+
+    // 입학 추천 코드: 발급·취소·전체 목록은 운영자만.
+    // 학생은 코드 한 장을 확인할 수 있고(코드를 알아야 함), 운영자가 나눠 준 '내 코드' 목록만 볼 수 있어요.
+    // 코드 사용 표시는 '아직 안 쓴 코드'를 '내가 썼다'로 바꾸는 것만 허용해요.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if isAdmin() || (signedIn() && resource.data.owner == request.auth.uid);
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (signedIn()
+        && resource.data.used == false && request.resource.data.used == true
+        && request.resource.data.usedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedBy', 'usedName', 'usedAt']));
+    }
+
+    // 운영자 명단은 콘솔에서만 바꿔요
+    match /admins/{uid}   { allow read: if signedIn(); allow write: if false; }
+    // 운영자가 정리한 계정 · 공지
+    match /removed/{uid}  { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /notices/{id}   { allow read: if signedIn(); allow write: if isAdmin(); }
+
+    // 축제·이벤트·주간 기록: 순위표는 모두 읽고, 내 기록 문서는 나만 써요 (staff 기록은 아무도 못 만듦)
+    match /festivals/{fid} {
+      allow read, write: if signedIn();
+      match /c/{uid} { allow read: if signedIn(); allow write: if uid != 'staff' && (isMe(uid) || isAdmin()); }
+    }
+    match /fishing/{wid}/r/{uid} { allow read: if signedIn(); allow write: if uid != 'staff' && (isMe(uid) || isAdmin()); }
+    match /towers/{wid}/r/{uid}  { allow read: if signedIn(); allow write: if uid != 'staff' && (isMe(uid) || isAdmin()); }
+    match /raids/{rid} {
+      allow read, write: if signedIn();
+      match /hits/{uid} { allow read: if signedIn(); allow write: if uid != 'staff' && (isMe(uid) || isAdmin()); }
+    }
+
+    // ── 운영진 문의 ──
+    // 학생마다 문의방 하나: staffrooms/{학생 UID}. 학생 본인과 운영자만 읽어요.
+    match /staffrooms/{uid} {
+      allow read: if isMe(uid) || isAdmin();
+      // 학생: 자기 방만, '마지막으로 보낸 사람'은 자기 자신으로만, 운영진 읽음 표시(staffSeen)는 못 건드림
+      allow create: if isMe(uid) && request.resource.data.user == uid && request.resource.data.lastBy == uid
+                    && !('staffSeen' in request.resource.data);
+      allow update: if isMe(uid) && request.resource.data.user == uid && request.resource.data.lastBy == uid
+                    && request.resource.data.get('staffSeen', 0) == resource.data.get('staffSeen', 0);
+      // 운영자: 답장·읽음 표시
+      allow create, update, delete: if isAdmin();
+
+      match /messages/{mid} {
+        allow read: if isMe(uid) || isAdmin();
+        // 학생은 자기 이름으로만
+        allow create: if isMe(uid) && byMe();
+        // 운영자는 '운영진' 이름으로만, 그리고 같은 저장에서 '실제로 답한 운영자' 기록(stafflog)을 반드시 함께 남겨야 해요
+        allow create: if isAdmin() && request.resource.data.by == 'staff'
+                      && getAfter(/databases/$(database)/documents/stafflog/$(mid)).data.by == request.auth.uid;
+        allow update, delete: if isAdmin();
+      }
+    }
+    // 운영진 답장을 실제로 쓴 운영자 기록: 운영자끼리만 봐요. 자기 자신으로만 남길 수 있고, 고칠 수 없어요.
+    match /stafflog/{mid} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.by == request.auth.uid;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // ── 함께 쓰는 기능 ──
+    // (Firestore는 겹치는 규칙을 '또는'으로 합치므로, 모든 문서를 여는 규칙 대신 컬렉션을 하나씩 열어요)
+    // 채팅: 방 문서는 로그인한 학생 모두, 메시지는 '내 이름'으로만 새로 쓸 수 있어요 (지우기는 예전처럼 정리용으로 허용)
+    match /channels/{ch} {
+      allow read, write: if signedIn();
+      match /messages/{mid} { allow read, delete: if signedIn(); allow create, update: if signedIn() && byMe(); }
+    }
+    match /rooms/{id} {
+      allow read, write: if signedIn();
+      match /messages/{mid} { allow read, delete: if signedIn(); allow create, update: if signedIn() && byMe(); }
+    }
+    match /openrooms/{id} {
+      allow read, write: if signedIn();
+      match /messages/{mid} { allow read, delete: if signedIn(); allow create, update: if signedIn() && byMe(); }
+    }
+    match /clubs/{id} {
+      allow read, write: if signedIn();
+      match /messages/{mid} { allow read, delete: if signedIn(); allow create, update: if signedIn() && byMe(); }
+    }
+    match /friends/{id}   { allow read, write: if signedIn(); }
+    match /gifts/{id}     { allow read, write: if signedIn(); }
+    match /market/{id}    { allow read, write: if signedIn(); }
+    match /posts/{id}/{rest=**} { allow read, write: if signedIn(); }   // 게시글과 그 아래 댓글(posts/글ID/comments)
+    match /comments/{id}  { allow read, write: if signedIn(); }
+    match /duos/{id}      { allow read, write: if signedIn(); }
+    match /rparties/{id}  { allow read, write: if signedIn(); }
+    match /lnreplies/{id} { allow read, write: if signedIn(); }
+  }
+}
