@@ -81,6 +81,8 @@ const FURN_ORDER = ["bed","desk","chair","shelf","wardrobe","lamp","table","ches
   "giant_bed","giant_ward","giant_lamp","giant_rug","giant_frame","twin_bed","twin_ward","twin_lamp","twin_rug","twin_window","bolt_bed","bolt_shelf","bolt_lamp","bolt_rug","bolt_clock",
   "shade_bed","shade_ward","shade_plant","shade_rug","shade_frame","telescope","globe","fireplace","snow_bed","snow_table","snow_lamp","snow_rug","snow_window","snowman",
   "tower_model","fishtank","crystal_lamp","trophy","month_frame"];
+// 소품 (dorm-props.js): 가구 위에 올리는 작은 물건
+for (const id in DPROPS){ const D = DPROPS[id]; FURN[id] = { name:D.name, kind:"prop", pts:1, need:D.need, crops:D.crops, gold:D.gold, price:D.price, prop:true }; FURN_ORDER.push(id); }
 for (const id in FURN) FURN[id].src = FURN[id].keep ? "keep" : FURN[id].limited ? "limited" : FURN[id].price ? "shop" : "make";
 const FURN_MAKE = FURN_ORDER.filter(id => FURN[id].src === "make");
 // 탑마다 벽지와 깃발 색 (채도를 낮춘 톤)
@@ -148,7 +150,7 @@ function myRoom(){
     R.items.push({ u:++R.seq, id:"bed", x:4, y:0, r:0 }, { u:++R.seq, id:"rug_round", x:2, y:3, r:0 }, { u:++R.seq, id:"flag", side:"R", s:0 });
   }
   R.seen = R.seen || {}; R.sets = R.sets || {};
-  for (const it of R.items) R.seen[it.id] = 1; for (const id in R.inv) R.seen[id] = 1;
+  for (const it of R.items){ R.seen[it.id] = 1; if (Array.isArray(it.top)) for (const q of it.top) if (q && FURN[q.id]) R.seen[q.id] = 1; } for (const id in R.inv) R.seen[id] = 1;
   return R;
 }
 function furnGive(id, n = 1){ const R = myRoom(); R.inv[id] = (R.inv[id] || 0) + n; R.seen[id] = 1; }
@@ -159,7 +161,7 @@ function dormKeepsakes(){
   if (got.length){ pushLog(`기념품 가구: ${got.join(", ")}`); save(); setTimeout(() => toast(`🏆 기념품 가구를 받았어요: ${got.join(", ")} (내 방 보관함)`), 100); }
 }
 function furnDims(it){ const F = FURN[it.id]; return it.r ? [F.d, F.w] : [F.w, F.d]; }
-function furnOwned(id){ const R = myRoom(); return (R.inv[id] || 0) + R.items.filter(it => it.id === id).length; }
+function furnOwned(id){ const R = myRoom(); return (R.inv[id] || 0) + R.items.filter(it => it.id === id).length + propsOnItems(R.items, id); }
 
 /* ---- 아늑함 ---- */
 function roomCozy(){
@@ -169,6 +171,7 @@ function roomCozy(){
   const tags = new Set((R.items || []).map(it => FURN[it.id] && FURN[it.id].tag).filter(Boolean));
   if (tags.has("bed") && tags.has("light") && tags.has("rug")) s += 5;   // 기본 갖춤: 침대 · 조명 · 러그
   for (const k in DSETS){ const n = dormSetCount(k); s += n >= 5 ? 10 : n >= 3 ? 5 : 0; }   // 세트: 3개 +5, 5개 +10
+  s += propCozy(R.items);   // 소품: 하나에 +1, 최대 +10
   return Math.min(DORM_COZY_MAX, Math.round(s));
 }
 function dormSetCount(k, items){ return new Set((items || (me.room && me.room.items) || []).filter(it => FURN[it.id] && FURN[it.id].set === k).map(it => it.id)).size; }
@@ -405,7 +408,7 @@ function dormDrawFloor(it){
       [[x0 + .05, y0 + .05], [x1 - .2, y0 + .05], [x0 + .05, y1 - .2], [x1 - .2, y1 - .2]].forEach(([a, b]) => dBox(a, b, 0, a + .15, b + .15, 15, "#7f4c2c", "#7f4c2c", "#6b3f24", false));
       B(rot ? [x1 - .8, y0 + .05, x1 - .05, y1 - .05] : [x0 + .05, y1 - .8, x1 - .05, y1 - .05], 9, 15, "#b97a4c", "#a86a44", "#8f5a3c");
       dBox(x0, y0, 15, x1, y1, 17, "#c98a5a", "#a86a44", "#8f5a3c");
-      dBox(cx - .2, cy - .2, 17, cx + .2, cy + .2, 19, "#e05a5a", "#c24646", "#a33838"); dBox(cx - .18, cy - .16, 19, cx + .18, cy + .16, 20.5, "#5aa0e0", "#4688c8", "#3a72aa");
+      if (!dTopsOf(it).length){ dBox(cx - .2, cy - .2, 17, cx + .2, cy + .2, 19, "#e05a5a", "#c24646", "#a33838"); dBox(cx - .18, cy - .16, 19, cx + .18, cy + .16, 20.5, "#5aa0e0", "#4688c8", "#3a72aa"); }
       break; }
     case "chair": {
       [[cx - .25, cy - .25], [cx + .17, cy + .17]].forEach(([a, b]) => dBox(a, b, 0, a + .08, b + .08, 9, "#8f5a3c", "#8f5a3c", "#6b3f24", false));
@@ -554,9 +557,9 @@ function dormDraw(){
   if (cv.width !== dormCvW(N) || cv.height !== dormCvH(N)){ cv.width = dormCvW(N); cv.height = dormCvH(N); cv.style.width = dormCvW(N) * 3 + "px"; dctx = cv.getContext("2d"); }
   DV.ox = dormCvW(N) / 2;
   dormDrawRoom();
-  R.items.filter(it => FURN[it.id].kind === "wall").forEach(it => dWithColor(it, dormDrawWall));
+  R.items.filter(it => FURN[it.id].kind === "wall").forEach(it => { dWithColor(it, dormDrawWall); dormDrawTops(it); });
   R.items.filter(it => FURN[it.id].kind === "garland").forEach(dormDrawGarland);
-  R.items.filter(it => FURN[it.id].kind === "floor").sort((a, b) => { const [aw, ad] = furnDims(a), [bw, bd] = furnDims(b); return (a.x + aw / 2 + a.y + ad / 2) - (b.x + bw / 2 + b.y + bd / 2); }).forEach(it => dWithColor(it, dormDrawFloor));
+  R.items.filter(it => FURN[it.id].kind === "floor").sort((a, b) => { const [aw, ad] = furnDims(a), [bw, bd] = furnDims(b); return (a.x + aw / 2 + a.y + ad / 2) - (b.x + bw / 2 + b.y + bd / 2); }).forEach(it => { dWithColor(it, dormDrawFloor); dormDrawTops(it); });
   // 세트 5개를 모두 놓으면 방 안에 세트 빛깔의 반짝임 (첫눈은 눈송이)
   for (const k in DSETS) if (dormSetCount(k, R.items) >= 5){ const c = DSETS[k].c;
     for (let n = 0; n < (k === "snow" ? 40 : 18); n++){ const p = dP(.4 + (DROOM.n - .6) * dhs(n, k.length), .4 + (DROOM.n - .6) * dhs(k.length, n), 8 + 44 * dhs(n * 3, 7)), x = Math.round(p[0]), y = Math.round(p[1]);
@@ -595,6 +598,8 @@ function dormClickCanvas(ev){
   if (dorm.visit || !dorm.edit){ if (h && h.item) toast(`${FURN[h.item.id].name} · 아늑함 +${FURN[h.item.id].pts}`); return; }
   if (dorm.pick){   // 보관함에서 고른 가구(또는 옮기는 가구)를 놓는다
     const id = dorm.pick.id, F = FURN[id], moving = dorm.pick.move ? R.items.find(it => it.u === dorm.pick.move) : null;
+    if (F.kind === "prop"){ const tgt = h && h.item; if (!tgt){ toast("소품을 올릴 가구를 눌러 주세요."); return; }
+      if (propPut(tgt, id)){ dorm.sel = tgt.u; dorm.pick = null; dormRecord(); save(); render(); } return; }
     // 놓을 때는 가구에 가려진 곳이라도 누른 자리의 바닥 칸·벽 칸을 그대로 쓴다
     let it = null;
     if (F.kind === "floor" || F.kind === "rug"){ const t = dormTileAt(i, j); if (!t){ toast("바닥 칸을 눌러 주세요."); return; }
@@ -605,12 +610,16 @@ function dormClickCanvas(ev){
     else { R.inv[id]--; if (R.inv[id] <= 0) delete R.inv[id]; it.u = ++R.seq; R.items.push(it); dorm.sel = it.u; }
     dorm.pick = null; dormRecord(); save(); render(); return;
   }
-  dorm.sel = h && h.item ? h.item.u : (h && h.rug ? h.rug.u : null); render();
+  dorm.sel = h && h.item ? h.item.u : (h && h.rug ? h.rug.u : null); dorm.ptop = null; render();
 }
 function dormAction(a, id){
   const R = myRoom(), sel = R.items.find(it => it.u === dorm.sel);
   if (a === "edit"){ dorm.edit = !dorm.edit; dorm.pick = null; dorm.sel = null; }
   else if (a === "tab"){ dorm.tab = id; }
+  else if (a === "ptop" && sel){ if (propPut(sel, id)){ dormRecord(); save(); } }
+  else if (a === "pdown" && sel){ propDown(sel, +id); dormRecord(); save(); }
+  else if (a === "psel" && sel){ dorm.ptop = dorm.ptop === +id ? null : +id; }
+  else if (a === "pfc" && sel){ const q = dTopsOf(sel)[dorm.ptop]; if (!q || !DCLOTH[id]) return; if (id === "base") delete q.fc; else q.fc = id; save(); dormPublishSoon(); }
   else if ((a === "wc" || a === "fc") && sel){ const Rc = drecol(sel.id); if (!Rc || !(a === "wc" ? Rc.wood && DWOOD[id] : Rc.cloth && DCLOTH[id])) return;
     if (id === "oak" || id === "base") delete sel[a]; else sel[a] = id; save(); dormPublishSoon(); }
   else if (a === "grow"){ const N = roomN(R), next = N + 1, cost = DORM_GROW[next];
@@ -624,7 +633,7 @@ function dormAction(a, id){
   else if (a === "rot" && sel){ const F = FURN[sel.id]; if (F.kind !== "floor" && F.kind !== "rug") return; const t = { ...sel, r:sel.r ? 0 : 1 }; const [w, d] = furnDims(t); t.x = Math.min(t.x, dN() - w); t.y = Math.min(t.y, dN() - d);
     if (!dormFree(t, sel)){ toast("돌리면 다른 가구와 겹쳐요."); return; } Object.assign(sel, t); dormRecord(); save(); }
   else if (a === "move" && sel){ dorm.pick = { id:sel.id, r:sel.r || 0, move:sel.u }; }
-  else if (a === "store" && sel){ R.items = R.items.filter(it => it !== sel); R.inv[sel.id] = (R.inv[sel.id] || 0) + 1; dorm.sel = null; dormRecord(); save(); }
+  else if (a === "store" && sel){ propsBack(sel); R.items = R.items.filter(it => it !== sel); R.inv[sel.id] = (R.inv[sel.id] || 0) + 1; dorm.sel = null; dormRecord(); save(); }
   else if (a === "make"){ dormMake(id); return; }
   else if (a === "buy"){ dormBuy(id); return; }
   render();
@@ -653,15 +662,16 @@ function dshopDaysToOpen(){ const d = new Date(Date.now() + KST).getUTCDay(); re
 function dshopPick(list, n, seed){ const a = list.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(dhs(seed, i * 7 + 1) * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); }
 function dshopStock(){
   const wk = dshopWeek(), mon = new Date(Date.now() + KST).getUTCMonth() + 1;
-  const regular = dshopPick(FURN_ORDER.filter(id => FURN[id].src === "shop"), DSHOP_N, wk);
+  const regular = dshopPick(FURN_ORDER.filter(id => FURN[id].src === "shop" && !FURN[id].prop), DSHOP_N, wk);
+  const props = dshopPick(FURN_ORDER.filter(id => FURN[id].src === "shop" && FURN[id].prop), DPROP_SHOP_N, wk + 7);
   const limPool = FURN_ORDER.filter(id => FURN[id].src === "limited" && !FURN[id].ball && (mon === 12 || mon === 1));   // 첫눈 세트는 12~1월에만
   const extra = typeof ballShopExtra === "function" ? ballShopExtra() : [];   // 별빛 무도회 주간 한정
-  return { wk, regular, limited:[...extra, ...dshopPick(limPool, DSHOP_LIM, wk + 99)] };
+  return { wk, regular, props, limited:[...extra, ...dshopPick(limPool, DSHOP_LIM, wk + 99)] };
 }
 function dormBuy(id){
   const F = FURN[id], st = dshopStock(), R = myRoom();
   if (!dshopOpen()){ toast("가구점은 토·일에만 열려요."); return; }
-  if (!st.regular.includes(id) && !st.limited.includes(id)) return;
+  if (!st.regular.includes(id) && !st.limited.includes(id) && !st.props.includes(id)) return;
   R.bought = R.bought && R.bought.wk === st.wk ? R.bought : { wk:st.wk, ids:{} };
   if (F.src === "limited" && R.bought.ids[id]){ toast("한정 가구는 이번 주말에 하나만 살 수 있어요."); return; }
   if ((me.gold || 0) < F.price){ toast("금화가 모자라요."); return; }
@@ -677,7 +687,8 @@ function dshopHtml(){
   return `<div class="stack" style="gap:8px">
     <div class="notice" style="font-size:13px">${open ? `🛋️ <b style="color:var(--brass);font-weight:600">별빛 가구점</b>이 열렸어요! 진열은 다음 주말에 바뀌어요.` : `🛋️ 별빛 가구점은 <b style="color:var(--brass);font-weight:600">토·일</b>에만 열려요. ${dshopDaysToOpen() === 1 ? "내일" : `${dshopDaysToOpen()}일 뒤`} 문을 열어요. 아래는 이번 주말 진열 예고예요.`}</div>
     ${st.limited.length ? `<span class="label">이번 주 한정 · 한 사람당 하나</span><div class="dormgrid">${st.limited.map(card).join("")}</div>` : ""}
-    <span class="label">이번 주 진열</span><div class="dormgrid">${st.regular.map(card).join("")}</div></div>`;
+    <span class="label">이번 주 진열</span><div class="dormgrid">${st.regular.map(card).join("")}</div>
+    ${st.props.length ? `<span class="label">🧸 이번 주 소품</span><div class="dormgrid">${st.props.map(card).join("")}</div>` : ""}</div>`;
 }
 // 고른 가구의 색 바꾸기
 function recolHtml(it){
@@ -724,9 +735,10 @@ function dexHtml(){
     <div class="row" style="justify-content:space-between;font-size:12.5px"><span>가구 도감 <b class="num" style="color:var(--brass)">${have}</b> / ${FURN_ORDER.length}</span><span class="muted">${pct}%</span></div>
     <div class="gauge"><i style="width:${pct}%;background:var(--brass)"></i></div>
     <div class="dormsets">${Object.entries(DSETS).map(([k, S]) => { const n = dormSetCount(k); return `<div class="dexcell${n >= 5 ? " on" : ""}"><b><span style="color:${S.c}">✦</span> ${S.name} 세트</b><span>방에 ${n} / 5개 · ${n >= 5 ? "완성 +10" : n >= 3 ? "+5 (5개면 +10)" : "3개부터 +5"}</span></div>`; }).join("")}</div>
-    ${group("만들 수 있는 가구", FURN_MAKE)}
+    ${group("만들 수 있는 가구", FURN_MAKE.filter(id => !FURN[id].prop))}
     ${Object.entries(DSETS).map(([k, S]) => group(`${S.name} 세트${S.theme ? ` · ${S.theme}` : ""}`, dormSetPieces(k))).join("")}
-    ${group("가구점 특별 가구", FURN_ORDER.filter(id => !FURN[id].set && (FURN[id].src === "shop" || FURN[id].src === "limited")))}
+    ${group("가구점 특별 가구", FURN_ORDER.filter(id => !FURN[id].set && !FURN[id].prop && (FURN[id].src === "shop" || FURN[id].src === "limited")))}
+    ${group("🧸 소품", FURN_ORDER.filter(id => FURN[id].prop))}
     ${group("기념품", FURN_ORDER.filter(id => FURN[id].src === "keep"))}
     ${FURN_ORDER.some(id => FURN[id].src === "event") ? group("이벤트 가구", FURN_ORDER.filter(id => FURN[id].src === "event")) : ""}
   </div>`;
@@ -739,15 +751,15 @@ function dormPanel(){
   if (online.db && (!R.pubAt || Date.now() - R.pubAt > 86400000)) dormPublishSoon();   // 하루에 한 번은 공개용 방 문서를 새로
   requestAnimationFrame(dormDraw);
   const tags = new Set(R.items.map(it => FURN[it.id].tag).filter(Boolean)), basics = [["bed","침대"],["light","조명"],["rug","러그"]];
-  const kindName = { floor:"가구", rug:"러그", wall:"벽 장식", garland:"벽 장식" };
+  const kindName = { floor:"가구", rug:"러그", wall:"벽 장식", garland:"벽 장식", prop:"소품" };
   let edit = "";
   if (dorm.edit){
     const inv = FURN_ORDER.filter(id => R.inv[id] > 0);
     edit = `<div class="stack" style="gap:8px">
-      ${dorm.pick ? `<div class="notice" style="font-size:13px"><b style="color:var(--brass);font-weight:600">${FURN[dorm.pick.id].name}</b> · ${FURN[dorm.pick.id].kind === "floor" || FURN[dorm.pick.id].kind === "rug" ? "놓을 바닥 칸을 눌러 주세요" : "걸 벽을 눌러 주세요"}
+      ${dorm.pick ? `<div class="notice" style="font-size:13px"><b style="color:var(--brass);font-weight:600">${FURN[dorm.pick.id].name}</b> · ${FURN[dorm.pick.id].kind === "prop" ? "올릴 가구를 눌러 주세요 (책상·침대·원탁·수납 상자·옷장·책장·벽 선반)" : FURN[dorm.pick.id].kind === "floor" || FURN[dorm.pick.id].kind === "rug" ? "놓을 바닥 칸을 눌러 주세요" : "걸 벽을 눌러 주세요"}
         <div class="row" style="gap:6px;margin-top:6px">${FURN[dorm.pick.id].kind === "floor" || FURN[dorm.pick.id].kind === "rug" ? `<button class="btn mini" data-dorm="rot">↻ 돌리기 (${dorm.pick.r ? "가로" : "세로"})</button>` : ""}<button class="btn mini" data-dorm="cancel">그만두기</button></div></div>`
       : sel ? `<div class="notice" style="font-size:13px"><b style="color:var(--brass);font-weight:600">${FURN[sel.id].name}</b> <span class="muted">· 아늑함 +${FURN[sel.id].pts}</span>
-        <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${FURN[sel.id].kind === "floor" || FURN[sel.id].kind === "rug" ? `<button class="btn mini" data-dorm="rot">↻ 돌리기</button>` : ""}<button class="btn mini" data-dorm="move">옮기기</button><button class="btn mini" data-dorm="store">보관함에 넣기</button></div>${recolHtml(sel)}</div>`
+        <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${FURN[sel.id].kind === "floor" || FURN[sel.id].kind === "rug" ? `<button class="btn mini" data-dorm="rot">↻ 돌리기</button>` : ""}<button class="btn mini" data-dorm="move">옮기기</button><button class="btn mini" data-dorm="store">보관함에 넣기</button></div>${recolHtml(sel)}${propSelHtml(sel)}</div>`
       : `<div class="muted" style="font-size:12.5px">방의 가구를 누르면 돌리거나 옮기거나, 원목·천 색을 바꿀 수 있어요. 보관함의 가구를 고르면 방에 놓을 수 있어요.</div>`}
       <div class="row" style="gap:6px"><button class="pick" data-dorm="tab" data-id="inv" aria-pressed="${dorm.tab === "inv"}">📦 보관함${inv.length ? ` ${inv.reduce((a, id) => a + R.inv[id], 0)}` : ""}</button><button class="pick" data-dorm="tab" data-id="make" aria-pressed="${dorm.tab === "make"}">🔨 가구 만들기</button><button class="pick" data-dorm="tab" data-id="shop" aria-pressed="${dorm.tab === "shop"}">🛋️ 가구점${dshopOpen() ? ` <span class="badge num">열림</span>` : ""}</button><button class="pick" data-dorm="tab" data-id="dex" aria-pressed="${dorm.tab === "dex"}">📖 도감</button><button class="pick" data-dorm="tab" data-id="look" aria-pressed="${dorm.tab === "look"}">🎨 벽지·바닥</button><button class="pick" data-dorm="tab" data-id="grow" aria-pressed="${dorm.tab === "grow"}">📐 넓히기</button></div>
       ${dorm.tab === "grow" ? growHtml() : dorm.tab === "look" ? lookHtml() : dorm.tab === "shop" ? dshopHtml() : dorm.tab === "dex" ? dexHtml() : dorm.tab === "inv"
@@ -767,7 +779,7 @@ function dormPanel(){
     <div class="stack" style="gap:4px">
       <div class="row" style="justify-content:space-between;font-size:12.5px"><span>아늑함 <b class="num" style="color:var(--brass)">${cozy}</b> / ${DORM_COZY_MAX}</span><span class="muted">꿈결 경험치 +${Math.round(roomCozyBonus() * 1000) / 10}%</span></div>
       <div class="gauge"><i style="width:${cozy}%;background:var(--brass)"></i></div>
-      <div class="muted" style="font-size:12px">기본 갖춤 ${basics.map(([t, n]) => `${tags.has(t) ? "✓" : "·"} ${n}`).join("  ")} ${basics.every(([t]) => tags.has(t)) ? "· 보너스 +5" : "· 셋 다 놓으면 +5"} · 같은 가구는 두 번째부터 절반만 쳐요</div>
+      <div class="muted" style="font-size:12px">기본 갖춤 ${basics.map(([t, n]) => `${tags.has(t) ? "✓" : "·"} ${n}`).join("  ")} ${basics.every(([t]) => tags.has(t)) ? "· 보너스 +5" : "· 셋 다 놓으면 +5"} · 같은 가구는 두 번째부터 절반만 쳐요 · 🧸 소품 +${propCozy(R.items)} / ${DPROP_COZY_MAX}</div>
     </div>
     ${edit}
     ${dorm.edit ? dormVisHtml() : dormSocialHtml(online.uid, true)}
@@ -806,7 +818,7 @@ function dormPublishSoon(){ clearTimeout(dorm.pubT); dorm.pubT = setTimeout(dorm
 function dormPublish(){
   if (!online.db || !online.uid || !me) return;
   const R = myRoom(), vis = DVIS[R.vis] ? R.vis : "all";
-  const items = vis === "none" ? [] : R.items.map(it => { const o = { id:it.id }; for (const k of ["x","y","r","side","s","wc","fc"]) if (it[k] !== undefined) o[k] = it[k]; return o; });
+  const items = vis === "none" ? [] : R.items.map(it => { const o = { id:it.id }; for (const k of ["x","y","r","side","s","wc","fc"]) if (it[k] !== undefined) o[k] = it[k]; const tp = dTopsOf(it); if (tp.length) o.top = tp.map(q => q.fc ? { id:q.id, fc:q.fc } : { id:q.id }); return o; });
   online.db.doc(`dormrooms/${online.uid}`).set({ name:me.name, house:me.house, vis, items, look:roomLook(R.look), n:roomN(R), cozy:roomCozy(), at:Date.now() }, { merge:true })
     .then(() => { R.pubAt = Date.now(); }).catch(e => console.warn("방 공개 문서:", e && e.code));
 }
