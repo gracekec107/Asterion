@@ -3,7 +3,7 @@
    - 춤: 곡 3개(쉬움·보통·어려움), 하루 5판, 곡마다 내 최고 점수만 기록.
      파트너 랭킹(둘의 곡별 최고 점수 합 · 같은 날 같은 곡을 추면 그 곡 +10%) / 파트너가 없으면 혼자 추기 랭킹.
    - 별꽃 코사지: 하루 한 번 친구에게 달아 주기. 받은 코사지는 프로필에 꽂힌다.
-   - 연회 요리: 작물로 만든 요리를 연회 테이블에 올리고, 다른 학생이 하루 한 번 집어 먹으면 랜덤 버프 3시간.
+   - 연회 요리: 작물로 만든 요리를 연회 테이블에 올리고, 다른 학생이 하루 5번까지 집어 먹으면 (같은 요리는 하루 한 번) 랜덤 버프 3시간. 새로 먹으면 효과가 바뀐다.
    - 일곱째 밤 왈츠: 12/13 밤 9~11시에만 열리는 특별 곡. 춘 사람 수만큼 별비가 내린다.
    Firestore (balls/{무도회 ID} 아래):
      balls/{bid}                  { seventh }                       일곱째 밤 왈츠를 춘 학생 수
@@ -12,7 +12,7 @@
      balls/{bid}/pairs/{a_b}      { u:[a,b], n, h, m:{ uid:{ best, dd } }, total, at }
      balls/{bid}/cor/{날짜_보낸UID} { from, to, name, house, at }   코사지 (하루 하나)
      balls/{bid}/table/{id}       { by, name, house, dish, serv, eaten, lastEat, day, at }
-     balls/{bid}/eat/{날짜_UID}   { t, by, at }                     연회 요리 먹기 (하루 하나)
+     balls/{bid}/eat/{날짜_UID_n} { t, by, at }                     연회 요리 먹기 (하루 5번, n = 1~5)
      balls/{bid}/seventh/{uid}    { name, house, at }
    주소 끝에 ?balltest 를 붙이면 테스트용 무도회(ball2026test)가 지금 열린 것처럼 보인다. (보상은 주지 않아요)
    ?balltest=end 는 끝난 뒤(보상 받기) 화면. */
@@ -22,7 +22,7 @@ const BALL = (() => {
     return { id:"ball2026test", start:now - 3600000, end, claimEnd:end + 7 * 86400000, w7s:BALL_TEST === "end" ? end - 7200000 : now - 60000, w7e:BALL_TEST === "end" ? end - 3600000 : end }; }
   return { id:"ball2026", start:Date.UTC(2026, 11, 6, 15), end:Date.UTC(2026, 11, 13, 15), claimEnd:Date.UTC(2026, 11, 20, 15), w7s:Date.UTC(2026, 11, 13, 12), w7e:Date.UTC(2026, 11, 13, 14) };
 })();
-const BALL_PLAYS = 5, BALL_COOK_DAY = 2, BALL_BUFF_MS = 3 * 3600000, BALL_SYNC = .1;
+const BALL_PLAYS = 5, BALL_EAT_DAY = 5, BALL_COOK_DAY = 2, BALL_BUFF_MS = 3 * 3600000, BALL_SYNC = .1;
 const BALL_DISH = {
   cookie:{ name:"눈꽃 쿠키",        ic:"🍪", need:{ wheat:2, berry:1 },          serv:4 },
   punch: { name:"따뜻한 별빛 펀치", ic:"🍹", need:{ berry:2, pepper:1 },         serv:5 },
@@ -229,18 +229,22 @@ function ballTableLoad(force){
     ballCol("table").where("by", "==", online.uid).limit(50).get().then(qs => { ball.mine.list = qs.docs.map(d => d.data());
       const B = myBall(); B.eatenBy = Math.max(B.eatenBy || 0, ball.mine.list.reduce((a, x) => a + (x.eaten || 0), 0)); save(); if (tab === "ball") render(); }).catch(() => {}); }
 }
+// 오늘 먹은 연회 요리: { d, n, t:[먹은 테이블 요리] } (예전 기록 B.ate = 오늘이면 한 번 먹은 것으로)
+function ballEatState(){ const B = myBall(), d = ballDay(); if (!B.eat || B.eat.d !== d) B.eat = { d, n:B.ate === d ? 1 : 0, t:[] }; return B.eat; }
 async function ballEat(tid){
   const B = myBall(), d = ballDay(), T = (ball.table.list || []).find(x => x.id === tid);
   if (!T || !online.db || ball.busy || !ballOn()) return;
-  if (B.ate === d){ toast("연회 요리는 하루에 하나만 먹을 수 있어요."); return; }
+  const E = ballEatState();
+  if (E.n >= BALL_EAT_DAY){ toast(`연회 요리는 하루 ${BALL_EAT_DAY}번까지 먹을 수 있어요.`); return; }
+  if (E.t.includes(tid)){ toast("같은 요리는 하루에 한 번만 먹을 수 있어요."); return; }
   if (T.by === online.uid){ toast("내가 올린 요리는 다른 학생들을 위해 남겨 둬요."); return; }
   if ((T.eaten || 0) >= T.serv){ toast("벌써 다 먹었어요."); return; }
   ball.busy = true; render();
-  const eid = `${d}_${online.uid}`, b = online.db.batch();
+  const eid = `${d}_${online.uid}_${E.n + 1}`, b = online.db.batch();
   b.set(ballRef(`eat/${eid}`), { t:tid, by:online.uid, at:Date.now() });
   b.update(ballRef(`table/${tid}`), { eaten:firebase.firestore.FieldValue.increment(1), lastEat:eid });
   try {
-    await b.commit(); B.ate = d; T.eaten = (T.eaten || 0) + 1;
+    await b.commit(); E.n++; E.t.push(tid); T.eaten = (T.eaten || 0) + 1;
     const f = BALL_BUFFS[Math.floor(Math.random() * BALL_BUFFS.length)], D = BALL_DISH[T.dish] || { name:"요리", ic:"🍽️" };
     if (f.k === "fat") me.fatigue = Math.max(0, (me.fatigue || 0) - f.v);
     else me.ballBuff = { k:f.k, v:f.v, t:f.t, until:Date.now() + BALL_BUFF_MS, ic:D.ic };
@@ -400,11 +404,11 @@ function ballTableHtml(){
       <div class="row" style="gap:14px;font-size:13.5px"><span>오늘 올린 요리 <b class="num">${C.n}</b> / ${BALL_COOK_DAY}</span><span>내 요리를 먹은 학생 <b class="num" style="color:var(--brass)">${B.eatenBy || 0}</b>명</span></div>
       <div class="dormgrid">${Object.entries(BALL_DISH).map(([id, D]) => { const ok = on && C.n < BALL_COOK_DAY && ballDishCan(id) && !ball.busy;
         return `<div class="pick" style="cursor:default"><b style="font-weight:600">${D.ic} ${D.name}</b> <span class="muted" style="font-size:12px">· ${D.serv}명분</span><div style="font-size:12px;margin:3px 0 6px">${need(D)}</div><button class="btn mini${ok ? " primary" : ""}" data-ball="serve" data-id="${id}" ${ok ? "" : "disabled"}>만들어 올리기</button></div>`; }).join("")}</div></div>
-    <div class="panel stack"><div class="row" style="justify-content:space-between;align-items:center"><span class="label">연회 테이블 · 하루 하나 집어 먹기</span><button class="btn mini" data-ball="tableRe">새로 보기</button></div>
-      ${B.ate === d ? `<div class="muted" style="font-size:12.5px">오늘은 이미 하나 먹었어요. 내일 또 먹을 수 있어요.</div>` : ""}
-      ${ball.table.list === null ? `<div class="muted" style="font-size:12.5px">불러오는 중…</div>` : L.length ? `<div class="stack" style="gap:6px">${L.map(T => { const D = BALL_DISH[T.dish] || { ic:"🍽️", name:"요리" }, mine = T.by === online.uid, ok = on && !mine && B.ate !== d && !ball.busy;
+    <div class="panel stack"><div class="row" style="justify-content:space-between;align-items:center"><span class="label">연회 테이블 · 하루 ${BALL_EAT_DAY}번 집어 먹기</span><button class="btn mini" data-ball="tableRe">새로 보기</button></div>
+      <div class="muted" style="font-size:12.5px">오늘 먹은 요리 <b class="num">${ballEatState().n}</b> / ${BALL_EAT_DAY} · 같은 요리는 하루 한 번 · 새로 먹으면 효과가 새것으로 바뀌어요${ballEatState().n >= BALL_EAT_DAY ? " · 오늘은 다 먹었어요" : ""}</div>
+      ${ball.table.list === null ? `<div class="muted" style="font-size:12.5px">불러오는 중…</div>` : L.length ? `<div class="stack" style="gap:6px">${L.map(T => { const D = BALL_DISH[T.dish] || { ic:"🍽️", name:"요리" }, mine = T.by === online.uid, ate = ballEatState().t.includes(T.id), ok = on && !mine && !ate && ballEatState().n < BALL_EAT_DAY && !ball.busy;
         return `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;font-size:13.5px"><span class="row" style="gap:8px;align-items:center;min-width:0">${D.ic} <span><b>${D.name}</b> <span class="muted plink"${pAttr(T.by)}>· ${esc(T.name || "")}</span></span></span>
-          <span class="row" style="gap:8px;align-items:center"><span class="muted num" style="font-size:12px">남은 ${T.serv - (T.eaten || 0)}</span>${mine ? `<span class="chip" style="margin:0">내 요리</span>` : `<button class="btn mini${ok ? " primary" : ""}" data-ball="eat" data-id="${esc(T.id)}" ${ok ? "" : "disabled"}>집어 먹기</button>`}</span></div>`; }).join("")}</div>`
+          <span class="row" style="gap:8px;align-items:center"><span class="muted num" style="font-size:12px">남은 ${T.serv - (T.eaten || 0)}</span>${mine ? `<span class="chip" style="margin:0">내 요리</span>` : `<button class="btn mini${ok ? " primary" : ""}" data-ball="eat" data-id="${esc(T.id)}" ${ok ? "" : "disabled"}>${ate ? "먹었어요" : "집어 먹기"}</button>`}</span></div>`; }).join("")}</div>`
       : `<div class="muted" style="font-size:12.5px">테이블이 비어 있어요. 첫 요리를 올려 주세요!</div>`}
       <div class="muted" style="font-size:12px">효과: ${BALL_BUFFS.map(b => b.t).join(" · ")} 중 하나</div></div></div>`;
 }
