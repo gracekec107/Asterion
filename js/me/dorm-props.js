@@ -46,13 +46,14 @@ const isProp = id => !!(FURN[id] && FURN[id].kind === "prop");
 // 가구 위 소품 자리: [x, y, z] (바닥 칸 좌표 · 높이). 앞에서 뒤 순서가 아니라 자리 번호 순서
 function dTopSlots(it){
   const F = FURN[it.id]; if (!F) return []; const sh = fshape(it.id);
-  if (F.kind === "wall"){ if (sh !== "wshelf") return []; const p = u => it.side === "R" ? [u, .2, 34.5] : [.2, u, 34.5]; return [p(it.s + .3), p(it.s + .72)]; }
+  // 벽 선반은 한 칸 폭이라 소품 하나만 (둘이면 서로 겹쳐 보인다)
+  if (F.kind === "wall"){ if (sh !== "wshelf") return []; const u = it.s + F.s / 2; return [it.side === "R" ? [u, .2, 34.5] : [.2, u, 34.5]]; }
   if (F.kind !== "floor") return [];
   const [w, d] = furnDims(it), cx = it.x + w / 2, cy = it.y + d / 2, alongX = w > d;
   const along = (t, z) => alongX ? [it.x + t * w, cy, z] : [cx, it.y + t * d, z];
   switch (sh){
-    case "desk": return [along(.3, 17), along(.72, 17)];
-    case "bed": return [along(.5, 10), along(.86, 11.5)];
+    case "desk": return [along(.24, 17), along(.78, 17)];
+    case "bed": return [along(.44, 10), along(.9, 11.5)];
     case "table": return [[cx, cy, 14]];
     case "chest": return [[cx, cy, 10]];
     case "wardrobe": return [[cx, cy, 40]];
@@ -74,7 +75,9 @@ function dDrawProp(p, x, y, z){
 function dormDrawTops(it){ const S = dTopSlots(it); dTopsOf(it).forEach((p, k) => { if (S[k]) dDrawProp(p, ...S[k]); }); }
 
 // 아늑함: 소품 하나에 +1, 최대 +10
-function propCozy(items){ let n = 0; for (const it of items || []) n += dTopsOf(it).reduce((a, p) => a + (FURN[p.id].pts || 1), 0); return Math.min(DPROP_COZY_MAX, n); }
+function propCozy(items){ let n = 0; for (const it of items || []) n += dTopsOf(it).slice(0, dTopSlots(it).length).reduce((a, p) => a + (FURN[p.id].pts || 1), 0); return Math.min(DPROP_COZY_MAX, n); }
+// 자리보다 많이 올라간 소품은 보관함으로 (자리 수가 줄었을 때)
+function propsFit(R){ for (const it of R.items){ const T = dTopsOf(it), S = dTopSlots(it).length; if (T.length > S){ for (const p of T.slice(S)) R.inv[p.id] = (R.inv[p.id] || 0) + 1; if (S) it.top = T.slice(0, S); else delete it.top; } } }
 const propsOnItems = (items, id) => (items || []).reduce((a, it) => a + dTopsOf(it).filter(p => p.id === id).length, 0);
 
 // 소품 올리기 · 내리기

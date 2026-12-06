@@ -150,6 +150,7 @@ function myRoom(){
     R.items.push({ u:++R.seq, id:"bed", x:4, y:0, r:0 }, { u:++R.seq, id:"rug_round", x:2, y:3, r:0 }, { u:++R.seq, id:"flag", side:"R", s:0 });
   }
   R.seen = R.seen || {}; R.sets = R.sets || {};
+  if (typeof propsFit === "function") propsFit(R);
   for (const it of R.items){ R.seen[it.id] = 1; if (Array.isArray(it.top)) for (const q of it.top) if (q && FURN[q.id]) R.seen[q.id] = 1; } for (const id in R.inv) R.seen[id] = 1;
   return R;
 }
@@ -556,6 +557,21 @@ function dormHull(it){   // 바닥 가구가 화면에서 차지하는 모양 (�
   const F = FURN[it.id], [w, d] = furnDims(it), h = F.h || 4, x0 = it.x, y0 = it.y, x1 = it.x + w, y1 = it.y + d;
   return [dP(x0, y0, h), dP(x1, y0, h), dP(x1, y0, 0), dP(x1, y1, 0), dP(x0, y1, 0), dP(x0, y1, h)];
 }
+// 바닥 가구를 뒤에서 앞 순서로: 한 가구가 다른 가구보다 x나 y 쪽으로 완전히 뒤에 있으면 먼저 그린다.
+// (가운데 점 순서로만 정렬하면 긴 가구(침대·옷장·책상)와 그 옆 가구의 앞뒤가 뒤바뀌어 겹쳐 보인다)
+function dormFloorOrder(items){
+  const L = (items || []).filter(it => FURN[it.id] && FURN[it.id].kind === "floor").map(it => { const [w, d] = furnDims(it); return { it, x0:it.x, y0:it.y, x1:it.x + w, y1:it.y + d, c:it.x + w / 2 + it.y + d / 2 }; });
+  const behind = (a, b) => (a.x1 <= b.x0 && a.y0 < b.y1 && b.y0 < a.y1) || (a.y1 <= b.y0 && a.x0 < b.x1 && b.x0 < a.x1) || (a.x1 <= b.x0 && a.y1 <= b.y0);
+  const n = L.length, inn = new Array(n).fill(0), out = L.map(() => []);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j && behind(L[i], L[j]) && !behind(L[j], L[i])){ out[i].push(j); inn[j]++; }
+  const done = new Array(n).fill(false), res = [];
+  for (let k = 0; k < n; k++){
+    let pick = -1; for (let i = 0; i < n; i++) if (!done[i] && inn[i] === 0 && (pick < 0 || L[i].c < L[pick].c)) pick = i;
+    if (pick < 0){ for (let i = 0; i < n; i++) if (!done[i] && (pick < 0 || L[i].c < L[pick].c)) pick = i; }   // 혹시 순환이 생기면 가운데 점 순서로
+    done[pick] = true; res.push(L[pick].it); for (const j of out[pick]) inn[j]--;
+  }
+  return res;
+}
 function dormDraw(){
   const cv = document.getElementById("dorm-cv"); if (!cv || !me) return;
   dctx = cv.getContext("2d"); dctx.clearRect(0, 0, cv.width, cv.height);
@@ -567,7 +583,7 @@ function dormDraw(){
   dormDrawRoom();
   R.items.filter(it => FURN[it.id].kind === "wall").forEach(it => { dWithColor(it, dormDrawWall); dormDrawTops(it); });
   R.items.filter(it => FURN[it.id].kind === "garland").forEach(dormDrawGarland);
-  R.items.filter(it => FURN[it.id].kind === "floor").sort((a, b) => { const [aw, ad] = furnDims(a), [bw, bd] = furnDims(b); return (a.x + aw / 2 + a.y + ad / 2) - (b.x + bw / 2 + b.y + bd / 2); }).forEach(it => { dWithColor(it, dormDrawFloor); dormDrawTops(it); });
+  dormFloorOrder(R.items).forEach(it => { dWithColor(it, dormDrawFloor); dormDrawTops(it); });
   // 세트 5개를 모두 놓으면 방 안에 세트 빛깔의 반짝임 (첫눈은 눈송이)
   for (const k in DSETS) if (dormSetCount(k, R.items) >= 5){ const c = DSETS[k].c;
     for (let n = 0; n < (k === "snow" ? 40 : 18); n++){ const p = dP(.4 + (DROOM.n - .6) * dhs(n, k.length), .4 + (DROOM.n - .6) * dhs(k.length, n), 8 + 44 * dhs(n * 3, 7)), x = Math.round(p[0]), y = Math.round(p[1]);
@@ -587,7 +603,7 @@ function dormDraw(){
 /* ---- 누르기: 캔버스 좌표 → 가구 / 바닥 칸 / 벽 칸 ---- */
 function dormHit(i, j){
   const R = DROOM || myRoom(), N = dN();
-  const floors = R.items.filter(it => FURN[it.id].kind === "floor").sort((a, b) => { const [aw, ad] = furnDims(a), [bw, bd] = furnDims(b); return (b.x + bw / 2 + b.y + bd / 2) - (a.x + aw / 2 + a.y + ad / 2); });
+  const floors = dormFloorOrder(R.items).reverse();   // 앞에 있는 가구부터 누르기 판정
   for (const it of floors) if (dIn(dormHull(it), i, j)) return { item:it };
   for (const it of R.items.filter(it => FURN[it.id].kind === "wall")){ const F = FURN[it.id]; if (dIn([dW(it.side,it.s,F.z0-2), dW(it.side,it.s+F.s,F.z0-2), dW(it.side,it.s+F.s,F.z1+2), dW(it.side,it.s,F.z1+2)], i, j)) return { item:it }; }
   if (dIn([dP(0,0,0), dP(N,0,0), dP(N,N,0), dP(0,N,0)], i, j)){ const [x, y] = dTopUV(i, j, 0), tx = Math.floor(x), ty = Math.floor(y);
