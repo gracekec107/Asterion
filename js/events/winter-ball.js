@@ -1,6 +1,6 @@
 /* ============ ❄️ 겨울 별빛 무도회 (2026-12-07 월 0시 ~ 12-13 일 23:59, 한국 시간) ============
    - 12/7 0시에 모두에게 금빛 봉투(초대장)가 도착하고, 열면 무도회가 시작된다. 보상은 12/20까지 받을 수 있다.
-   - 춤: 곡 3개(쉬움·보통·어려움), 하루 5판, 곡마다 내 최고 점수만 기록.
+   - 춤: 곡 3개(쉬움·보통·어려움), 하루 10판, 곡마다 내 최고 점수만 기록.
      파트너 랭킹(둘의 곡별 최고 점수 합 · 같은 날 같은 곡을 추면 그 곡 +10%) / 파트너가 없으면 혼자 추기 랭킹.
    - 별꽃 코사지: 하루 한 번 친구에게 달아 주기. 받은 코사지는 프로필에 꽂힌다.
    - 연회 요리: 작물로 만든 요리를 연회 테이블에 올리고, 다른 학생이 하루 5번까지 집어 먹으면 (같은 요리는 하루 한 번) 랜덤 버프 3시간. 새로 먹으면 효과가 바뀐다.
@@ -22,7 +22,7 @@ const BALL = (() => {
     return { id:"ball2026test", start:now - 3600000, end, claimEnd:end + 7 * 86400000, w7s:BALL_TEST === "end" ? end - 7200000 : now - 60000, w7e:BALL_TEST === "end" ? end - 3600000 : end }; }
   return { id:"ball2026", start:Date.UTC(2026, 11, 6, 15), end:Date.UTC(2026, 11, 13, 15), claimEnd:Date.UTC(2026, 11, 20, 15), w7s:Date.UTC(2026, 11, 13, 12), w7e:Date.UTC(2026, 11, 13, 14) };
 })();
-const BALL_PLAYS = 5, BALL_EAT_DAY = 5, BALL_COOK_DAY = 2, BALL_BUFF_MS = 3 * 3600000, BALL_SYNC = .1;
+const BALL_PLAYS = 10, BALL_EAT_DAY = 5, BALL_COOK_DAY = 2, BALL_BUFF_MS = 3 * 3600000, BALL_SYNC = .1;
 const BALL_DISH = {
   cookie:{ name:"눈꽃 쿠키",        ic:"🍪", need:{ wheat:2, berry:1 },          serv:4 },
   punch: { name:"따뜻한 별빛 펀치", ic:"🍹", need:{ berry:2, pepper:1 },         serv:5 },
@@ -110,7 +110,7 @@ function ballDance(k){
   const S = BALL_SONGS[k]; if (!S) return;
   if (!ballOn()){ toast("무도회가 끝났어요."); return; }
   if (S.special){ if (!ball7Open()){ toast("일곱째 밤 왈츠는 12월 13일 밤 9~11시에만 열려요."); return; } }
-  else if (ballPlaysLeft() <= 0){ toast("오늘은 다 췄어요. 내일 0시에 다시 5판이 생겨요."); return; }
+  else if (ballPlaysLeft() <= 0){ toast(`오늘은 다 췄어요. 내일 0시에 다시 ${BALL_PLAYS}판이 생겨요.`); return; }
   if (battle){ toast("전투가 끝난 뒤에 춤을 춰 주세요."); return; }
   const B = myBall();
   if (!S.special){ const d = ballDay(); B.plays = B.plays && B.plays.d === d ? B.plays : { d, n:0 }; B.plays.n++; save(); }
