@@ -164,7 +164,9 @@ function furnDims(it){ const F = FURN[it.id]; return it.r ? [F.d, F.w] : [F.w, F
 function furnOwned(id){ const R = myRoom(); return (R.inv[id] || 0) + R.items.filter(it => it.id === id).length + propsOnItems(R.items, id); }
 
 /* ---- 아늑함 ---- */
-function roomCozy(){
+// 아늑함 총점: 100점에서 멈추지 않는 점수 (아늑함 순위용). 꿈결 보너스는 100점까지만
+function roomCozy(){ return Math.min(DORM_COZY_MAX, roomCozyAll()); }
+function roomCozyAll(){
   if (!me || !me.room) return 0;
   const R = me.room, seen = {}; let s = 0;
   for (const it of R.items || []){ const F = FURN[it.id]; if (!F) continue; seen[it.id] = (seen[it.id] || 0) + 1; s += seen[it.id] === 1 ? F.pts : F.pts / 2; }   // 같은 가구는 두 번째부터 절반
@@ -172,7 +174,7 @@ function roomCozy(){
   if (tags.has("bed") && tags.has("light") && tags.has("rug")) s += 5;   // 기본 갖춤: 침대 · 조명 · 러그
   for (const k in DSETS){ const n = dormSetCount(k); s += n >= 5 ? 10 : n >= 3 ? 5 : 0; }   // 세트: 3개 +5, 5개 +10
   s += propCozy(R.items);   // 소품: 하나에 +1, 최대 +10
-  return Math.min(DORM_COZY_MAX, Math.round(s));
+  return Math.round(s);
 }
 function dormSetCount(k, items){ return new Set((items || (me.room && me.room.items) || []).filter(it => FURN[it.id] && FURN[it.id].set === k).map(it => it.id)).size; }
 function dormSetPieces(k){ return FURN_ORDER.filter(id => FURN[id].set === k); }
@@ -642,6 +644,7 @@ function dormAction(a, id){
   else if (a === "store" && sel){ propsBack(sel); R.items = R.items.filter(it => it !== sel); R.inv[sel.id] = (R.inv[sel.id] || 0) + 1; dorm.sel = null; dormRecord(); save(); }
   else if (a === "make"){ dormMake(id); return; }
   else if (a === "buy"){ dormBuy(id); return; }
+  else if (a === "crank"){ dormCozyRankLoad(true); return; }
   render();
 }
 function dormCost(F){ const parts = []; for (const k in F.need || {}) parts.push(`${MATS[k].name} ${F.need[k]}`); for (const k in F.crops || {}) parts.push(`${SEEDS[k].name} ${F.crops[k]}`); if (F.gold) parts.push(`금화 ${F.gold}`); return parts.join(" · "); }
@@ -783,7 +786,7 @@ function dormPanel(){
     ${!dorm.edit && dshopOpen() ? `<div class="notice" style="font-size:12.5px">🛋️ 주말이라 <b style="color:var(--brass);font-weight:600">별빛 가구점</b>이 열렸어요. 「꾸미기 → 가구점」에서 이번 주 가구를 볼 수 있어요.</div>` : ""}
     <div class="dormview">${dormCanvas(roomN(R), "내 방 그림")}</div>
     <div class="stack" style="gap:4px">
-      <div class="row" style="justify-content:space-between;font-size:12.5px"><span>아늑함 <b class="num" style="color:var(--brass)">${cozy}</b> / ${DORM_COZY_MAX}</span><span class="muted">꿈결 경험치 +${Math.round(roomCozyBonus() * 1000) / 10}%</span></div>
+      <div class="row" style="justify-content:space-between;font-size:12.5px"><span>아늑함 <b class="num" style="color:var(--brass)">${cozy}</b> / ${DORM_COZY_MAX}${roomCozyAll() > DORM_COZY_MAX ? ` <span class="muted">· 총점 <b class="num">${roomCozyAll()}</b></span>` : ""}</span><span class="muted">꿈결 경험치 +${Math.round(roomCozyBonus() * 1000) / 10}%</span></div>
       <div class="gauge"><i style="width:${cozy}%;background:var(--brass)"></i></div>
       <div class="muted" style="font-size:12px">기본 갖춤 ${basics.map(([t, n]) => `${tags.has(t) ? "✓" : "·"} ${n}`).join("  ")} ${basics.every(([t]) => tags.has(t)) ? "· 보너스 +5" : "· 셋 다 놓으면 +5"} · 같은 가구는 두 번째부터 절반만 쳐요 · 🧸 소품 +${propCozy(R.items)} / ${DPROP_COZY_MAX}</div>
     </div>
@@ -825,7 +828,7 @@ function dormPublish(){
   if (!online.db || !online.uid || !me) return;
   const R = myRoom(), vis = DVIS[R.vis] ? R.vis : "all";
   const items = vis === "none" ? [] : R.items.map(it => { const o = { id:it.id }; for (const k of ["x","y","r","side","s","wc","fc"]) if (it[k] !== undefined) o[k] = it[k]; const tp = dTopsOf(it); if (tp.length) o.top = tp.map(q => q.fc ? { id:q.id, fc:q.fc } : { id:q.id }); return o; });
-  online.db.doc(`dormrooms/${online.uid}`).set({ name:me.name, house:me.house, vis, items, look:roomLook(R.look), n:roomN(R), cozy:roomCozy(), at:Date.now() }, { merge:true })
+  online.db.doc(`dormrooms/${online.uid}`).set({ name:me.name, house:me.house, vis, items, look:roomLook(R.look), n:roomN(R), cozy:roomCozy(), cozyAll:roomCozyAll(), at:Date.now() }, { merge:true })
     .then(() => { R.pubAt = Date.now(); }).catch(e => console.warn("방 공개 문서:", e && e.code));
 }
 function isFriendOf(uid){ return typeof accepted === "function" && accepted().some(f => otherOf(f) === uid); }
@@ -904,7 +907,7 @@ function dormSocialHtml(uid, mine){
     : `<div class="row" style="gap:6px;flex-wrap:nowrap"><input type="text" id="dorm-book" maxlength="${DORM_BOOK_MAX}" placeholder="방이 예뻐요! 다음에 또 놀러 올게요" value="${esc(dorm.bookDraft)}" style="flex:1;min-width:0"><button class="btn mini primary" data-dorm="bookadd">남기기</button></div>`;
   return `<div class="stack" style="gap:8px;border-top:1px solid var(--ink-3);padding-top:10px">
     <span class="label">📒 방명록${mine ? " · 내 방" : ""}</span>${form}${list}</div>
-    ${mine ? dormBestHtml() : ""}`;
+    ${mine ? dormBestHtml() + dormCozyRankHtml() : ""}`;
 }
 async function dormBookAdd(){
   const uid = dorm.visit, inp = document.getElementById("dorm-book"), text = ((inp && inp.value) || "").trim().slice(0, DORM_BOOK_MAX);
@@ -944,6 +947,28 @@ function dormBestHtml(){
     ${!dorm.best ? `<p class="muted" style="font-size:12.5px">불러오는 중…</p>` : `<div class="dormsets">${Object.keys(HOUSES).map(h => { const r = cur[h];
       return `<div class="dexcell${r ? " on" : ""}"><b><span class="sigil" style="--hc:${HOUSES[h].color}"></span>${HOUSES[h].name}</b>${r ? `<span>${esc(r.name || "학생")} · ★ ${r.n}</span>${r.id !== online.uid ? `<button class="linkbtn" data-dorm-visit="${esc(r.id)}" style="font-size:12px;text-align:left">방 구경 가기</button>` : `<span>내 방이에요!</span>`}` : `<span>아직 ★를 받은 방이 없어요</span>`}</div>`; }).join("")}</div>`}
     <p class="muted" style="font-size:12px">학생 명부나 프로필의 「방」 버튼으로 다른 학생의 방에 놀러 가서, 마음에 들면 ★를 주세요. 하루 ${DORM_STAR_DAY}번, 같은 방에는 하루 한 번 줄 수 있어요. 매달 탑마다 ★를 가장 많이 받은 방이 이달의 방이 돼요.</p>
+  </div>`;
+}
+// 아늑함 순위: 아늑함 총점이 높은 방 (비공개 방은 빼고)
+function dormCozyRankLoad(force){
+  if (!online.db || dorm.crBusy || (!force && Date.now() - (dorm.crAt || 0) < 5 * 60000)) return;
+  dorm.crBusy = true;
+  online.db.collection("dormrooms").orderBy("cozyAll", "desc").limit(30).get()
+    .then(qs => { dorm.crank = qs.docs.map(d => ({ id:d.id, ...d.data() })).filter(r => r.vis !== "none").sort((a, b) => (b.cozyAll || 0) - (a.cozyAll || 0) || (a.at || 0) - (b.at || 0)); dorm.crAt = Date.now(); if (tab === "room") render(); })
+    .catch(e => { console.warn("아늑함 순위:", e && e.code); dorm.crank = []; })
+    .finally(() => { dorm.crBusy = false; });
+}
+function dormCozyRankHtml(){
+  if (!dorm.crank) dormCozyRankLoad();
+  const L = dorm.crank, mineAll = roomCozyAll(), k = L ? L.findIndex(r => r.id === online.uid) : -1, medal = ["🥇","🥈","🥉"];
+  return `<div class="stack" style="gap:8px;border-top:1px solid var(--ink-3);padding-top:10px">
+    <div class="row" style="justify-content:space-between;align-items:center"><span class="label">🛋️ 아늑함 순위</span><button class="btn mini" data-dorm="crank">새로 보기</button></div>
+    <div class="notice" style="font-size:13px">내 아늑함 총점 <b class="num" style="color:var(--brass)">${mineAll}</b>${L ? ` · ${k >= 0 ? `<b class="num">${k + 1}위</b>` : "20위 밖"}` : ""}${myRoom().vis === "none" ? ` · <span class="muted">비공개 방은 순위에 나오지 않아요</span>` : ""}</div>
+    ${!L ? `<p class="muted" style="font-size:12.5px">불러오는 중…</p>` : !L.length ? `<p class="muted" style="font-size:12.5px">아직 순위에 오른 방이 없어요.</p>`
+      : `<div class="stack" style="gap:4px">${L.slice(0, 20).map((r, i) => `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;font-size:13.5px;padding:2px 6px;border-radius:var(--r)${r.id === online.uid ? ";background:rgba(201,162,74,.12)" : ""}">
+          <span class="row" style="gap:8px;align-items:center;min-width:0"><span class="num muted" style="width:20px">${medal[i] || i + 1}</span><span class="sigil" style="--hc:${(HOUSES[r.house] || {}).color || "#888"}"></span><span>${esc(r.name || "학생")}</span>${r.id !== online.uid ? `<button class="linkbtn" data-dorm-visit="${esc(r.id)}" style="font-size:12px">방 구경</button>` : ` <span class="chip" style="margin:0">나</span>`}</span>
+          <span class="muted" style="font-size:12px">${roomN(r)}×${roomN(r)} · <b class="num" style="color:var(--vellum)">${r.cozyAll || 0}</b>점</span></div>`).join("")}</div>`}
+    <p class="muted" style="font-size:12px">아늑함 총점은 100점을 넘어서도 계속 올라가요. 꿈결 경험치 보너스는 100점(+10%)까지예요. 방을 바꾸면 순위에는 조금 뒤에 반영돼요.</p>
   </div>`;
 }
 function dormClaim(){

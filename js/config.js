@@ -20,6 +20,6 @@ const FIREBASE_CONFIG = {
 // 서버(Firestore 규칙)도 학생 문서를 처음 만들 때 '아직 안 쓴 코드를 같은 저장에서 내 것으로 쓰는지' 확인해요.
 const INVITE_ON = true;
 const ADMIN_UIDS = []; // 운영자는 Firestore의 admins 컬렉션에 UID 이름의 문서를 만들어 지정해요 (실제 권한도 Firestore 규칙이 지켜요)
-const GAME_VERSION = "2026-12-06 · 20:10";
+const GAME_VERSION = "2026-12-06 · 20:30";
 // 게임 밖에서 운영진에게 연락하는 곳 (로그인 화면 · 운영진 문의 설명에 나와요)
 const STAFF_LINK = "https://tobe.aladin.co.kr/t/743445304";
