@@ -813,3 +813,6 @@ body.bglock{overflow:hidden}
 .dsw i{display:block;width:100%;height:26px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
 .dsw[aria-pressed="true"]{border-color:var(--brass);box-shadow:0 0 0 1px var(--brass)}
 .dsw span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.dswgrid-s{grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:5px}
+.dsw-s{padding:4px 3px;font-size:11px}
+.dsw-s i{height:16px}

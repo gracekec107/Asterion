@@ -192,11 +192,11 @@ function dormFree(it, ignore){
 
 /* ---- 그리기 (도트) ---- */
 const DV = { ox:105, oy:64, OL:"#2b2140" };
-let dctx = null, DROOM = null;   // DROOM: 지금 그리는 방 { items, house }
+let dctx = null, DROOM = null, DRC = null;   // DRC: 지금 그리는 가구의 색 바꾸기 (hex → hex)   // DROOM: 지금 그리는 방 { items, house }
 const dP = (x, y, z) => [DV.ox + (x - y) * 12, DV.oy + (x + y) * 6 - z];
 const dfr = v => v - Math.floor(v);
 const dhs = (a, b) => dfr(Math.sin(a * 127.1 + b * 311.7) * 43758.5);
-function dpx(i, j, c){ dctx.fillStyle = c; dctx.fillRect(i, j, 1, 1); }
+function dpx(i, j, c){ if (DRC) c = DRC(c); dctx.fillStyle = c; dctx.fillRect(i, j, 1, 1); }
 function dIn(p, x, y){ let r = false; for (let a = 0, b = p.length - 1; a < p.length; b = a++){ const [xi, yi] = p[a], [xj, yj] = p[b]; if (((yi > y) != (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) r = !r; } return r; }
 function dFill(p, fn){
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; p.forEach(([x, y]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
@@ -230,7 +230,7 @@ function dormDrawRoom(){
   const rugs = DROOM.items.filter(it => FURN[it.id].kind === "rug");
   dFill([dP(0,0,0), dP(N,0,0), dP(N,N,0), dP(0,N,0)], (i, j) => {
     const [x, y] = dTopUV(i, j, 0);
-    for (const it of rugs){ const c = dRugColor(it, x, y); if (c) return c; }
+    for (const it of rugs){ const c = dRugColor(it, x, y); if (c){ const f = drcFor(it); return f ? f(c) : c; } }
     const c = dFloorPat(FL, x, y); return x < .22 || y < .22 ? dShade(c, .88) : c;
   });
   [[dP(0,0,H),dP(N,0,H)],[dP(0,0,H),dP(0,N,H)],[dP(0,0,0),dP(0,0,H)],[dP(N,0,0),dP(N,0,H)],[dP(0,N,0),dP(0,N,H)],[dP(N,0,-6),dP(N,N,-6)],[dP(0,N,-6),dP(N,N,-6)],[dP(N,N,-6),dP(N,N,0)],[dP(N,0,0),dP(N,0,-6)],[dP(0,N,0),dP(0,N,-6)]].forEach(([a, b]) => dLine(a, b, DV.OL));
@@ -276,6 +276,59 @@ const DPAL = {
   frame:    { bg:"#243066", star:"#ffe08a", line:"#c9a85a", rim:"#e3c38f" },
   clock:    { rim:"#8f5a3c", face:"#fff4e0" },
 };
+/* ---- 가구 색 바꾸기: 놓인 가구마다 wc(원목 색) · fc(천·장식 색) ---- */
+// 원목 색: 나무 빛깔(갈색) 점만 골라 색조·채도·밝기를 바꾼다. 새 밝기 = a × 원래 밝기 + b
+const DWOOD = {
+  oak:   { name:"원목" },
+  birch: { name:"자작나무", h:36,  s:.75, a:.72, b:.3 },
+  cherry:{ name:"벚나무",   h:14,  s:.9,  a:.9,  b:0 },
+  walnut:{ name:"호두나무", h:22,  s:.8,  a:.68, b:0 },
+  ebony: { name:"흑단",     h:15,  s:.35, a:.45, b:0 },
+  white: { name:"하얀 칠",  h:40,  s:.14, a:.32, b:.62 },
+  ash:   { name:"잿빛 칠",  h:220, s:.08, a:.8,  b:.1 },
+  black: { name:"검은 칠",  h:250, s:.14, a:.42, b:0 },
+  mint:  { name:"민트 칠",  h:155, S:.32, a:.5,  b:.4 },
+  pink:  { name:"분홍 칠",  h:345, S:.45, a:.5,  b:.42 },
+  sky:   { name:"하늘 칠",  h:205, S:.42, a:.5,  b:.42 },
+  navy:  { name:"남색 칠",  h:225, S:.35, a:.6,  b:.06 },
+};
+// 천·장식 색: 가구마다 정해진 점만 색조와 채도를 바꾼다 (밝기는 그대로, d만큼 더함)
+const DCLOTH = {
+  base:  { name:"처음 색" },
+  red:   { name:"빨강", h:0,   s:.62 }, pink:  { name:"분홍", h:340, s:.62 }, coral: { name:"산호", h:12,  s:.7 },
+  orange:{ name:"주황", h:28,  s:.75 }, yellow:{ name:"노랑", h:46,  s:.8 },  lime:  { name:"연두", h:85,  s:.5 },
+  green: { name:"초록", h:135, s:.42 }, mint:  { name:"민트", h:165, s:.45 }, sky:   { name:"하늘", h:200, s:.62 },
+  blue:  { name:"파랑", h:222, s:.55 }, violet:{ name:"보라", h:268, s:.48 }, lav:   { name:"라벤더", h:262, s:.32, d:.08 },
+  brown: { name:"갈색", h:24,  s:.35, d:-.1 }, gray: { name:"회색", h:220, s:.06 }, white: { name:"하양", h:40, s:.2, d:.25 }, black: { name:"검정", h:240, s:.12, d:-.38 },
+};
+// 색을 바꿀 수 있는 가구 (처음 가구만 · 세트와 한정 가구는 그대로): wood = 원목 색, cloth = 바뀌는 천·장식 점, cn = 그 부분 이름
+const DRECOL = {
+  bed:{ wood:1, cloth:p => p.blanket, cn:"이불" }, desk:{ wood:1 }, chair:{ wood:1 }, shelf:{ wood:1 }, wardrobe:{ wood:1 }, table:{ wood:1 }, chest:{ wood:1 },
+  wshelf:{ wood:1 }, clock:{ wood:1 }, lamp:{ wood:1, cloth:p => p.shade, cn:"갓" }, window:{ cloth:p => p.curtain, cn:"커튼" },
+  cushion:{ cloth:() => ["#e8a0b4","#d9889e","#c27389"], cn:"방석" }, petbed:{ cloth:() => ["#c9b6e8","#b39fd6","#9c88c0"], cn:"쿠션" },
+  rug_round:{ cloth:p => [p.rug[0], p.rug[2], p.rug[3]], cn:"러그" }, rug_long:{ cloth:p => [p.rug[0], p.rug[1]], cn:"러그" }, plant:{ cloth:p => p.pot, cn:"화분" },
+};
+const drecol = id => FURN[id] && !FURN[id].shape ? DRECOL[id] || null : null;
+function dHsl(hex){ const [r, g, b] = dHexRgb(hex).map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0;
+  if (mx !== mn){ const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; } return [h, s, l]; }
+function dFromHsl(h, s, l){ s = Math.max(0, Math.min(1, s)); l = Math.max(0, Math.min(1, l)); const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  return dRgbHex([0, 8, 4].map(n => 255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))))); }
+const isWoodC = ([h, s, l]) => h >= 12 && h <= 45 && s >= .22 && s <= .86 && l >= .13 && l <= .72;
+const dWoodTo = (c, T) => { const [, s, l] = dHsl(c); return dFromHsl(T.h, T.S !== undefined ? T.S : s * T.s, l * T.a + T.b); };
+const dClothTo = (c, T) => { const [, , l] = dHsl(c); return dFromHsl(T.h, T.s, l + (T.d || 0)); };
+const DRC_CACHE = {};
+// 놓인 가구 하나의 색 바꾸기 함수 (바꿀 것이 없으면 null)
+function drcFor(it){
+  const R = drecol(it.id); if (!R) return null;
+  const W = R.wood && it.wc && it.wc !== "oak" && DWOOD[it.wc] ? DWOOD[it.wc] : null, Cl = R.cloth && it.fc && it.fc !== "base" && DCLOTH[it.fc] ? DCLOTH[it.fc] : null;
+  if (!W && !Cl) return null;
+  const key = `${it.id}|${W ? it.wc : ""}|${Cl ? it.fc : ""}`; if (DRC_CACHE[key]) return DRC_CACHE[key];
+  const cloth = Cl ? new Set((R.cloth(fpal(it.id)) || []).map(c => String(c).toLowerCase())) : null, memo = {};
+  const fn = c => { if (typeof c !== "string" || c[0] !== "#" || c.length !== 7) return c; const k = c.toLowerCase(); if (memo[k]) return memo[k];
+    let o = c; if (cloth && cloth.has(k)) o = dClothTo(c, Cl); else if (W && isWoodC(dHsl(c))) o = dWoodTo(c, W); return memo[k] = o; };
+  return DRC_CACHE[key] = fn;
+}
+function dWithColor(it, draw){ DRC = drcFor(it); try { draw(it); } finally { DRC = null; } }
 const fshape = id => FURN[id].shape || id;
 const fpal = id => ({ ...(DPAL[fshape(id)] || {}), ...(FURN[id].pal || {}) });
 function dRugColor(it, x, y){
@@ -501,9 +554,9 @@ function dormDraw(){
   if (cv.width !== dormCvW(N) || cv.height !== dormCvH(N)){ cv.width = dormCvW(N); cv.height = dormCvH(N); cv.style.width = dormCvW(N) * 3 + "px"; dctx = cv.getContext("2d"); }
   DV.ox = dormCvW(N) / 2;
   dormDrawRoom();
-  R.items.filter(it => FURN[it.id].kind === "wall").forEach(dormDrawWall);
+  R.items.filter(it => FURN[it.id].kind === "wall").forEach(it => dWithColor(it, dormDrawWall));
   R.items.filter(it => FURN[it.id].kind === "garland").forEach(dormDrawGarland);
-  R.items.filter(it => FURN[it.id].kind === "floor").sort((a, b) => { const [aw, ad] = furnDims(a), [bw, bd] = furnDims(b); return (a.x + aw / 2 + a.y + ad / 2) - (b.x + bw / 2 + b.y + bd / 2); }).forEach(dormDrawFloor);
+  R.items.filter(it => FURN[it.id].kind === "floor").sort((a, b) => { const [aw, ad] = furnDims(a), [bw, bd] = furnDims(b); return (a.x + aw / 2 + a.y + ad / 2) - (b.x + bw / 2 + b.y + bd / 2); }).forEach(it => dWithColor(it, dormDrawFloor));
   // 세트 5개를 모두 놓으면 방 안에 세트 빛깔의 반짝임 (첫눈은 눈송이)
   for (const k in DSETS) if (dormSetCount(k, R.items) >= 5){ const c = DSETS[k].c;
     for (let n = 0; n < (k === "snow" ? 40 : 18); n++){ const p = dP(.4 + (DROOM.n - .6) * dhs(n, k.length), .4 + (DROOM.n - .6) * dhs(k.length, n), 8 + 44 * dhs(n * 3, 7)), x = Math.round(p[0]), y = Math.round(p[1]);
@@ -558,6 +611,8 @@ function dormAction(a, id){
   const R = myRoom(), sel = R.items.find(it => it.u === dorm.sel);
   if (a === "edit"){ dorm.edit = !dorm.edit; dorm.pick = null; dorm.sel = null; }
   else if (a === "tab"){ dorm.tab = id; }
+  else if ((a === "wc" || a === "fc") && sel){ const Rc = drecol(sel.id); if (!Rc || !(a === "wc" ? Rc.wood && DWOOD[id] : Rc.cloth && DCLOTH[id])) return;
+    if (id === "oak" || id === "base") delete sel[a]; else sel[a] = id; save(); dormPublishSoon(); }
   else if (a === "grow"){ const N = roomN(R), next = N + 1, cost = DORM_GROW[next];
     if (!cost) return; if (me.gold < cost){ toast("금화가 모자라요."); return; }
     me.gold -= cost; R.n = next; pushLog(`개인실을 ${next}×${next}칸으로 넓혔다 (금화 ${cost})`); save(); dormPublishSoon(); toast(`📐 방이 ${next}×${next}칸으로 넓어졌어요!`); }
@@ -624,6 +679,15 @@ function dshopHtml(){
     ${st.limited.length ? `<span class="label">이번 주 한정 · 한 사람당 하나</span><div class="dormgrid">${st.limited.map(card).join("")}</div>` : ""}
     <span class="label">이번 주 진열</span><div class="dormgrid">${st.regular.map(card).join("")}</div></div>`;
 }
+// 고른 가구의 색 바꾸기
+function recolHtml(it){
+  const R = drecol(it.id); if (!R) return "";
+  const sw = (a, id, name, c, on) => `<button class="dsw dsw-s" data-dorm="${a}" data-id="${id}" aria-pressed="${on}" title="${name}"><i style="background:${c}"></i><span>${name}</span></button>`;
+  const wood = R.wood ? `<div class="label" style="margin-top:8px">원목 색</div><div class="dswgrid dswgrid-s">${Object.entries(DWOOD).map(([id, T]) => sw("wc", id, T.name, id === "oak" ? "linear-gradient(90deg,#b97a4c 50%,#8f5a3c 50%)" : `linear-gradient(90deg,${dWoodTo("#b97a4c", T)} 50%,${dWoodTo("#8f5a3c", T)} 50%)`, (it.wc || "oak") === id)).join("")}</div>` : "";
+  const base = R.cloth ? (R.cloth(fpal(it.id)) || [])[0] : null;
+  const cloth = base ? `<div class="label" style="margin-top:8px">${R.cn || "천"} 색</div><div class="dswgrid dswgrid-s">${Object.entries(DCLOTH).map(([id, T]) => sw("fc", id, T.name, id === "base" ? base : dClothTo(base, T), (it.fc || "base") === id)).join("")}</div>` : "";
+  return wood + cloth;
+}
 // 방 넓히기
 function growHtml(){
   const R = myRoom(), N = roomN(R), next = N + 1, cost = DORM_GROW[next];
@@ -683,8 +747,8 @@ function dormPanel(){
       ${dorm.pick ? `<div class="notice" style="font-size:13px"><b style="color:var(--brass);font-weight:600">${FURN[dorm.pick.id].name}</b> · ${FURN[dorm.pick.id].kind === "floor" || FURN[dorm.pick.id].kind === "rug" ? "놓을 바닥 칸을 눌러 주세요" : "걸 벽을 눌러 주세요"}
         <div class="row" style="gap:6px;margin-top:6px">${FURN[dorm.pick.id].kind === "floor" || FURN[dorm.pick.id].kind === "rug" ? `<button class="btn mini" data-dorm="rot">↻ 돌리기 (${dorm.pick.r ? "가로" : "세로"})</button>` : ""}<button class="btn mini" data-dorm="cancel">그만두기</button></div></div>`
       : sel ? `<div class="notice" style="font-size:13px"><b style="color:var(--brass);font-weight:600">${FURN[sel.id].name}</b> <span class="muted">· 아늑함 +${FURN[sel.id].pts}</span>
-        <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${FURN[sel.id].kind === "floor" || FURN[sel.id].kind === "rug" ? `<button class="btn mini" data-dorm="rot">↻ 돌리기</button>` : ""}<button class="btn mini" data-dorm="move">옮기기</button><button class="btn mini" data-dorm="store">보관함에 넣기</button></div></div>`
-      : `<div class="muted" style="font-size:12.5px">방의 가구를 누르면 돌리거나 옮길 수 있어요. 보관함의 가구를 고르면 방에 놓을 수 있어요.</div>`}
+        <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${FURN[sel.id].kind === "floor" || FURN[sel.id].kind === "rug" ? `<button class="btn mini" data-dorm="rot">↻ 돌리기</button>` : ""}<button class="btn mini" data-dorm="move">옮기기</button><button class="btn mini" data-dorm="store">보관함에 넣기</button></div>${recolHtml(sel)}</div>`
+      : `<div class="muted" style="font-size:12.5px">방의 가구를 누르면 돌리거나 옮기거나, 원목·천 색을 바꿀 수 있어요. 보관함의 가구를 고르면 방에 놓을 수 있어요.</div>`}
       <div class="row" style="gap:6px"><button class="pick" data-dorm="tab" data-id="inv" aria-pressed="${dorm.tab === "inv"}">📦 보관함${inv.length ? ` ${inv.reduce((a, id) => a + R.inv[id], 0)}` : ""}</button><button class="pick" data-dorm="tab" data-id="make" aria-pressed="${dorm.tab === "make"}">🔨 가구 만들기</button><button class="pick" data-dorm="tab" data-id="shop" aria-pressed="${dorm.tab === "shop"}">🛋️ 가구점${dshopOpen() ? ` <span class="badge num">열림</span>` : ""}</button><button class="pick" data-dorm="tab" data-id="dex" aria-pressed="${dorm.tab === "dex"}">📖 도감</button><button class="pick" data-dorm="tab" data-id="look" aria-pressed="${dorm.tab === "look"}">🎨 벽지·바닥</button><button class="pick" data-dorm="tab" data-id="grow" aria-pressed="${dorm.tab === "grow"}">📐 넓히기</button></div>
       ${dorm.tab === "grow" ? growHtml() : dorm.tab === "look" ? lookHtml() : dorm.tab === "shop" ? dshopHtml() : dorm.tab === "dex" ? dexHtml() : dorm.tab === "inv"
         ? (inv.length ? `<div class="dormgrid">${inv.map(id => `<button class="pick" data-dorm="pick" data-id="${id}" aria-pressed="${dorm.pick && dorm.pick.id === id && !dorm.pick.move}"><b style="font-weight:600">${FURN[id].name}</b> <span class="muted">×${R.inv[id]}</span><br><span class="muted" style="font-size:12px">${kindName[FURN[id].kind]} · 아늑함 +${FURN[id].pts}${FURN[id].set ? ` · ${DSETS[FURN[id].set].name}` : ""}</span></button>`).join("")}</div>`
@@ -742,7 +806,7 @@ function dormPublishSoon(){ clearTimeout(dorm.pubT); dorm.pubT = setTimeout(dorm
 function dormPublish(){
   if (!online.db || !online.uid || !me) return;
   const R = myRoom(), vis = DVIS[R.vis] ? R.vis : "all";
-  const items = vis === "none" ? [] : R.items.map(it => { const o = { id:it.id }; for (const k of ["x","y","r","side","s"]) if (it[k] !== undefined) o[k] = it[k]; return o; });
+  const items = vis === "none" ? [] : R.items.map(it => { const o = { id:it.id }; for (const k of ["x","y","r","side","s","wc","fc"]) if (it[k] !== undefined) o[k] = it[k]; return o; });
   online.db.doc(`dormrooms/${online.uid}`).set({ name:me.name, house:me.house, vis, items, look:roomLook(R.look), n:roomN(R), cozy:roomCozy(), at:Date.now() }, { merge:true })
     .then(() => { R.pubAt = Date.now(); }).catch(e => console.warn("방 공개 문서:", e && e.code));
 }
