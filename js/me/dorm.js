@@ -366,7 +366,7 @@ function dormDrawWall(it){
     const pu = u0 + .82 * (u1 - u0); dWallQuad(side, pu - .06, pu + .06, F.z0 + 2, F.z0 + 5, "#c8643c"); dpx(Math.round(dW(side, pu, F.z0 + 7)[0]), Math.round(dW(side, pu, F.z0 + 7)[1]), "#5fbf6a");
   } else if (sh === "clock"){
     const cu = (u0 + u1) / 2, cz = (F.z0 + F.z1) / 2;
-    dWallQuad(side, u0 + .1, u1 - .1, F.z0, F.z1, (u, z) => { const r = Math.hypot((u - cu) * 12, z - cz); if (r > 5.5) return null; if (r > 4.6) return pl.rim;
+    dWallQuad(side, it.s, it.s + F.s, F.z0 - 1, F.z1 + 1, (u, z) => { const r = Math.hypot((u - cu) * 12, z - cz); if (r > 5.5) return null; if (r > 4.6) return pl.rim;
       if ((Math.abs((u - cu) * 12) < .6 && z > cz && z < cz + 3.6) || (Math.abs(z - cz) < .6 && (u - cu) * 12 > 0 && (u - cu) * 12 < 2.6)) return DV.OL; return pl.face; });
   } else if (sh === "ball_wreath"){
     const cu = (u0 + u1) / 2, cz = (F.z0 + F.z1) / 2;
@@ -384,9 +384,10 @@ function dormDrawWall(it){
   }
 }
 function dormDrawGarland(it){
-  const bulbs = ["#ffd56b","#ff9eb5","#9ee6ff","#b9f5a0"]; let prev = null, k = 0;
+  const bulbs = ["#ffd56b","#ff9eb5","#9ee6ff","#b9f5a0"]; let prev = null, k = 0, n = 0;
   for (let t = .2; t <= (DROOM.n || DORM_N) - .1; t += .15){ const z = DORM_WH - 6 - 3 * Math.sin(Math.PI * dfr(t / 1.4)), p = dW(it.side, t, z); if (prev) dLine(prev, p, "#3b2f5c"); prev = p;
-    if (dfr(t / .45) < .1 || dfr(t / .45) > .9){ const c = bulbs[k++ % 4]; dctx.fillStyle = c + "55"; dctx.fillRect(Math.round(p[0]) - 1, Math.round(p[1]), 3, 3); dpx(Math.round(p[0]), Math.round(p[1]) + 1, c); } }
+    if (n++ % 3 === 1){ const c = bulbs[k++ % 4], x = Math.round(p[0]), y = Math.round(p[1]); dctx.fillStyle = c + "44"; dctx.fillRect(x - 2, y, 5, 5);
+      dpx(x, y + 1, "#3b2f5c"); dpx(x, y + 2, c); dpx(x - 1, y + 3, c); dpx(x, y + 3, c); dpx(x + 1, y + 3, c); dpx(x, y + 4, c); dpx(x - 1, y + 2, "#ffffff"); } }
 }
 // 바닥 가구: (x0,y0)~(x1,y1) 칸 안에 그린다. 뒤쪽(벽 쪽)은 r=0이면 y0, r=1이면 x0
 function dormDrawFloor(it){
@@ -411,7 +412,7 @@ function dormDrawFloor(it){
       if (!dTopsOf(it).length){ dBox(cx - .2, cy - .2, 17, cx + .2, cy + .2, 19, "#e05a5a", "#c24646", "#a33838"); dBox(cx - .18, cy - .16, 19, cx + .18, cy + .16, 20.5, "#5aa0e0", "#4688c8", "#3a72aa"); }
       break; }
     case "chair": {
-      [[cx - .25, cy - .25], [cx + .17, cy + .17]].forEach(([a, b]) => dBox(a, b, 0, a + .08, b + .08, 9, "#8f5a3c", "#8f5a3c", "#6b3f24", false));
+      [[cx - .25, cy - .25], [cx + .17, cy - .25], [cx - .25, cy + .17], [cx + .17, cy + .17]].forEach(([a, b]) => dBox(a, b, 0, a + .08, b + .08, 9, "#8f5a3c", "#8f5a3c", "#6b3f24", false));
       dBox(cx - .28, cy - .28, 9, cx + .28, cy + .28, 10.5, "#e0946c", "#c97f5a", "#a8653f");
       if (rot) dBox(cx - .3, cy - .28, 10.5, cx - .2, cy + .28, 19, "#e0946c", "#c97f5a", "#a8653f"); else dBox(cx - .28, cy - .3, 10.5, cx + .28, cy - .2, 19, "#e0946c", "#c97f5a", "#a8653f");
       break; }
@@ -436,7 +437,8 @@ function dormDrawFloor(it){
       dBox(cx - .25, cy - .25, 24, cx + .25, cy + .25, 30, ...C.shade);
       break; }
     case "table": {
-      dBox(cx - .06, cy - .06, 0, cx + .06, cy + .06, 10, C.leg, C.leg, C.leg, false);
+      dBox(cx - .2, cy - .2, 0, cx + .2, cy + .2, 1, C.leg, C.leg, C.leg);
+      dBox(cx - .06, cy - .06, 1, cx + .06, cy + .06, 10, C.leg, C.leg, C.leg, false);
       dBox(cx - .38, cy - .38, 10, cx + .38, cy + .38, 12, ...C.top);
       dBox(cx - .08, cy - .08, 12, cx + .08, cy + .08, 14, "#fff4e0", "#ecdcc2", "#d8c5a8");
       break; }
@@ -456,10 +458,14 @@ function dormDrawFloor(it){
         dctx.fillStyle = DV.OL; dctx.fillRect(x - 1, y - 1, 5, 4); dctx.fillStyle = k % 2 ? C.leaves[0] : C.leaves[1]; dctx.fillRect(x, y, 3, 2); dpx(x + 1, y, C.leaves[2]); });
       break; }
     case "cauldron": {
-      dBox(cx - .32, cy - .32, 2, cx + .32, cy + .32, 10, "#4a4458", "#3b3548", "#2f2a3b");
-      dBox(cx - .26, cy - .26, 10, cx + .26, cy + .26, 10.5, "#7fd18a", "#6cc28a", "#5aa877", false);
-      const b = dP(cx, cy, 13); dpx(Math.round(b[0]) - 2, Math.round(b[1]), "#b9f5a0"); dpx(Math.round(b[0]) + 2, Math.round(b[1]) - 2, "#b9f5a0");
-      [[-.25, -.25], [.17, .17]].forEach(([a, c]) => dBox(cx + a, cy + c, 0, cx + a + .08, cy + c + .08, 2, "#2f2a3b", "#2f2a3b", "#2f2a3b", false));
+      [[-.24, -.02], [-.02, -.24], [.16, .16]].forEach(([a, b]) => dBox(cx + a - .04, cy + b - .04, 0, cx + a + .04, cy + b + .04, 3, "#2f2a3b", "#2f2a3b", "#211b30", false));
+      const c = dP(cx, cy, 8), ox = Math.round(c[0]), oy = Math.round(c[1]);
+      for (let j = -6; j <= 6; j++) for (let i = -7; i <= 7; i++){ const d = Math.hypot(i / 7.2, j / 5.6); if (d > 1 || j < -2) continue;
+        dpx(ox + i, oy + j, d > .86 ? "#211b30" : i + j < -3 ? "#625b7a" : i > 3 ? "#2f2a3b" : "#4a4458"); }
+      const t = dP(cx, cy, 11), tx = Math.round(t[0]), ty = Math.round(t[1]);
+      for (let j = -3; j <= 3; j++) for (let i = -7; i <= 7; i++){ const d = Math.hypot(i / 7, j / 3.2); if (d > 1) continue;
+        dpx(tx + i, ty + j, d > .78 ? (j < 0 ? "#7a7392" : "#3b3548") : (i < -1 && j < 0 ? "#b9f5a0" : dhs(i, j) > .8 ? "#8fe09a" : "#6cc28a")); }
+      [[-2, -4], [2, -6], [0, -8]].forEach(([i, j]) => dpx(tx + i, ty + j, "#b9f5a0"));
       break; }
     case "snowman": {
       const ball = (z, r, ol) => { const c = dP(cx, cy, z); for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++){ const d = Math.hypot(i, j * 1.05); if (d <= r) dpx(Math.round(c[0]) + i, Math.round(c[1]) + j, d > r - 1 ? ol : (i + j < -r * .6 ? "#ffffff" : "#eef3f2")); } };
