@@ -816,3 +816,24 @@ body.bglock{overflow:hidden}
 .dswgrid-s{grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:5px}
 .dsw-s{padding:4px 3px;font-size:11px}
 .dsw-s i{height:16px}
+
+/* ---- 🔮 결계 퍼즐 ---- */
+.wardpanel{align-items:stretch}
+.wboard{display:grid;justify-content:center;margin:6px auto;user-select:none}
+.wcell{display:flex;align-items:center;justify-content:center;border:1px solid var(--ink-3);border-radius:6px;background:rgba(255,255,255,.04);color:inherit;font:inherit;cursor:pointer;padding:0;position:relative}
+.wcell.shade{background:rgba(159,180,220,.2);border-color:rgba(159,180,220,.35)}
+.wcell.given{background:rgba(201,162,74,.16);cursor:default}
+.wcell.given.shade{background:rgba(201,162,74,.24)}
+.wcell.hinted .wel{opacity:.85}
+.wcell.hinted::after{content:"✦";position:absolute;top:1px;right:3px;font-size:9px;color:var(--brass)}
+.wcell.sel{outline:2px solid var(--brass);outline-offset:-1px;background:rgba(201,162,74,.10)}
+.wel{font-size:24px;line-height:1}
+.wboard[style*="40px"] .wel{font-size:20px}
+.wmemo{display:grid;width:100%;height:100%;padding:2px;gap:0;font-size:10px;line-height:1}
+.wmemo b{display:flex;align-items:center;justify-content:center;font-weight:400}
+.wmark{display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--brass);font-weight:700}
+.wdot{font-style:normal;color:#f5c542;font-size:10px}
+.warr{font-style:normal;color:var(--vellum);font-size:13px}
+.wpal{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px;max-width:420px;width:100%;margin:0 auto}
+.wpal .btn{font-size:18px;padding:6px 4px}
+.wrules{display:flex;flex-direction:column;gap:2px;font-size:12.5px;border-top:1px solid var(--ink-3);padding-top:8px}

@@ -37,6 +37,8 @@ const DPROPS = {
     px:["..y..", ".yyy.", "yyyyy", ".yyy.", ".y.y.", "..g..", ".ggg."] },
   p_wand:     { name:"지팡이 받침",   price:220, cloth:"a", pal:{ s:"#fff3b0", b:"#4a3d66", a:"#7f4c2c" },
     px:[".....s", "....b.", "...b..", "..b...", ".aaaa.", "aaaaaa"] },
+  p_wardstone:{ name:"결계석",       keep:"결계 퍼즐 7일 연속 복구", cond:() => ((me.ward && me.ward.bestStreak) || 0) >= 7, cloth:"l", pal:{ l:"#9fd8ff", h:"#ffffff", g:"#7a7392" },
+    px:["..l..", ".lhl.", "lllll", ".lll.", "ggggg", ".ggg."] },
   p_ribbon:   { name:"리본 장식",     price:180, cloth:"a", pal:{ a:"#e05a7a" },
     px:["aa.aa", "aaaaa", ".aaa.", ".a.a.", "a...a"] },
 };

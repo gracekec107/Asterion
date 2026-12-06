@@ -96,6 +96,16 @@ service cloud.firestore {
     // 공개용 방 문서: 주인만 꾸밈 내용을 고치고, ★ 수(starN 등)는 주인이 직접 바꿀 수 없어요.
     // 다른 학생은 '★ 문서 만들기 + ★ 수 +1'을 같은 저장에서 할 때만 ★ 칸을 바꿀 수 있어요 (같은 방에 하루 하나).
     function starKeys() { return ['starMonth', 'starN', 'prevMonth', 'prevN', 'lastStar']; }
+    // 결계 퍼즐 순위: 내 문서만, 숫자는 상식적인 범위로
+    match /wards/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isMe(uid) && uid != 'staff'
+        && request.resource.data.keys().hasOnly(['name', 'house', 'streak', 'last', 'wk', 'wn', 'total', 'at'])
+        && request.resource.data.streak is int && request.resource.data.streak >= 0 && request.resource.data.streak <= 4000
+        && request.resource.data.wn is int && request.resource.data.wn >= 0 && request.resource.data.wn <= 7
+        && request.resource.data.total is int && request.resource.data.total <= 40000;
+      allow delete: if isAdmin();
+    }
     match /dormrooms/{uid} {
       allow read: if signedIn();
       allow create: if uid != 'staff' && isMe(uid) && !request.resource.data.keys().hasAny(starKeys());

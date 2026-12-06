@@ -82,7 +82,7 @@ const FURN_ORDER = ["bed","desk","chair","shelf","wardrobe","lamp","table","ches
   "shade_bed","shade_ward","shade_plant","shade_rug","shade_frame","telescope","globe","fireplace","snow_bed","snow_table","snow_lamp","snow_rug","snow_window","snowman",
   "tower_model","fishtank","crystal_lamp","trophy","month_frame"];
 // 소품 (dorm-props.js): 가구 위에 올리는 작은 물건
-for (const id in DPROPS){ const D = DPROPS[id]; FURN[id] = { name:D.name, kind:"prop", pts:1, need:D.need, crops:D.crops, gold:D.gold, price:D.price, prop:true }; FURN_ORDER.push(id); }
+for (const id in DPROPS){ const D = DPROPS[id]; FURN[id] = { name:D.name, kind:"prop", pts:1, need:D.need, crops:D.crops, gold:D.gold, price:D.price, keep:D.keep, cond:D.cond, prop:true }; FURN_ORDER.push(id); }
 for (const id in FURN) FURN[id].src = FURN[id].keep ? "keep" : FURN[id].limited ? "limited" : FURN[id].price ? "shop" : "make";
 const FURN_MAKE = FURN_ORDER.filter(id => FURN[id].src === "make");
 // 탑마다 벽지와 깃발 색 (채도를 낮춘 톤)
@@ -764,7 +764,7 @@ function dexHtml(){
     ${Object.entries(DSETS).map(([k, S]) => group(`${S.name} 세트${S.theme ? ` · ${S.theme}` : ""}`, dormSetPieces(k))).join("")}
     ${group("가구점 특별 가구", FURN_ORDER.filter(id => !FURN[id].set && !FURN[id].prop && (FURN[id].src === "shop" || FURN[id].src === "limited")))}
     ${group("🧸 소품", FURN_ORDER.filter(id => FURN[id].prop))}
-    ${group("기념품", FURN_ORDER.filter(id => FURN[id].src === "keep"))}
+    ${group("기념품", FURN_ORDER.filter(id => FURN[id].src === "keep" && !FURN[id].prop))}
     ${FURN_ORDER.some(id => FURN[id].src === "event") ? group("이벤트 가구", FURN_ORDER.filter(id => FURN[id].src === "event")) : ""}
   </div>`;
 }
