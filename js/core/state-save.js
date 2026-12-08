@@ -69,6 +69,7 @@ async function flushSave(){
   if (saving){ saveAgain = true; return; }
   saving = true; const seq = saveSeq;
   try {
+    if (typeof wardFix === "function") wardFix(me);   // 결계 퍼즐 예전 판: 배열 안의 배열은 저장되지 않는다
     const data = clone(me); delete data._dirty; delete data._localAt; delete data._base; delete data.rev;
     const ref = online.db.doc("students/" + online.uid), cur = snapOf(data), now = Date.now(), rev = Math.max(srvRev, saveTryRev) + 1;
     saveTryRev = rev;

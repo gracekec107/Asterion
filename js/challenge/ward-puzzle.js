@@ -36,13 +36,15 @@ const ward = { mode:"day", sel:null, memo:false, undo:[], pr:null, msg:"", rk:"s
 function wardRng(seed){ let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 function wardHash(str){ let h = 2166136261; for (let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 const wardBox = (n, i) => n === 6 ? Math.floor(Math.floor(i / 6) / 2) * 2 + Math.floor((i % 6) / 3) : 0;
+// 금빛 점·부등호는 [a, b, a, b, …] 한 줄로 저장한다 (Firestore는 배열 안의 배열을 저장하지 못해서, 겹친 배열이면 학생 저장 전체가 실패한다)
+function wardPairs(L){ if (!Array.isArray(L)) return []; if (Array.isArray(L[0])) return L; const o = []; for (let i = 0; i + 1 < L.length; i += 2) o.push([L[i], L[i + 1]]); return o; }
 function wardNb(n, i){ const r = Math.floor(i / n), c = i % n, o = []; if (c > 0) o.push(i - 1); if (c < n - 1) o.push(i + 1); if (r > 0) o.push(i - n); if (r < n - 1) o.push(i + n); return o; }
 
 // 풀이기: 답 개수를 limit까지 센다 (가장 후보가 적은 칸부터)
 function wardSolve(P, grid, limit, rnd){
   const n = P.n, N = n * n, g = grid.slice(), E = {};
-  for (const [a, b] of P.dots || []){ (E[a] = E[a] || []).push({ o:b, t:"dot" }); (E[b] = E[b] || []).push({ o:a, t:"dot" }); }
-  for (const [a, b] of P.arrows || []){ (E[a] = E[a] || []).push({ o:b, t:"gt" }); (E[b] = E[b] || []).push({ o:a, t:"lt" }); }   // a가 더 세다
+  for (const [a, b] of wardPairs(P.dots)){ (E[a] = E[a] || []).push({ o:b, t:"dot" }); (E[b] = E[b] || []).push({ o:a, t:"dot" }); }
+  for (const [a, b] of wardPairs(P.arrows)){ (E[a] = E[a] || []).push({ o:b, t:"gt" }); (E[b] = E[b] || []).push({ o:a, t:"lt" }); }   // a가 더 세다
   const ok = (i, v) => {
     const r = Math.floor(i / n), c = i % n;
     for (let k = 0; k < n; k++){ if (g[r * n + k] === v || g[k * n + c] === v) return false; }
@@ -70,8 +72,8 @@ function wardMake(seed, L){
   const sol = wardSolve(P, new Array(N).fill(-1), 1, r).first;
   for (let i = 0; i < N; i++) for (const j of [i + 1, i + n]){ if (j >= N || (j === i + 1 && (i + 1) % n === 0)) continue;
     const d = wardPw(sol[i]) - wardPw(sol[j]);
-    if (L.dot && Math.abs(d) === 1 && r() < (L.pDot || .5)) P.dots.push([i, j]);
-    else if (L.arrow && r() < (L.pArr || .26)) P.arrows.push(d > 0 ? [i, j] : [j, i]); }
+    if (L.dot && Math.abs(d) === 1 && r() < (L.pDot || .5)) P.dots.push(i, j);
+    else if (L.arrow && r() < (L.pArr || .26)) P.arrows.push(...(d > 0 ? [i, j] : [j, i])); }
   const giv = new Array(N).fill(1), order = [...Array(N).keys()];
   for (let k = N - 1; k > 0; k--){ const j = Math.floor(r() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; }
   for (const i of order){ giv[i] = 0; const g = sol.map((v, k) => giv[k] ? v : -1); if (wardSolve(P, g, 2).count !== 1) giv[i] = 1; }
@@ -81,6 +83,8 @@ function wardMake(seed, L){
 const wardLvOf = d => { const w = new Date(d + "T00:00:00Z").getUTCDay(); return w === 1 || w === 2 ? "easy" : w === 3 || w === 4 ? "mid" : w === 5 ? "hard" : "grand"; };
 const wardYesterday = d => new Date(Date.parse(d + "T00:00:00Z") - 86400000).toISOString().slice(0, 10);
 
+// 예전에 겹친 배열로 만들어 둔 판을 한 줄로 편다 (저장하기 직전에도 부른다)
+function wardFix(m){ const P = m && m.ward && m.ward.P; if (!P) return; for (const k of ["dots", "arrows"]) if (Array.isArray(P[k]) && P[k].some(Array.isArray)) P[k] = P[k].flat(); }
 function myWard(){
   me.ward = me.ward && typeof me.ward === "object" ? me.ward : {};
   const W = me.ward, d = dkDay();
@@ -89,6 +93,7 @@ function myWard(){
     Object.assign(W, { d, lv, P, g:P.sol.map((v, i) => P.giv[i] ? v : -1), m:new Array(P.n * P.n).fill(0), el:0, hint:0, hinted:[], done:0 });
     ward.undo = []; ward.sel = null; ward.msg = "";
   }
+  wardFix(me);
   W.best = W.best || {}; return W;
 }
 // 지금 화면에서 푸는 판 (오늘의 결계 또는 연습)
@@ -157,8 +162,8 @@ function wardPractice(key){
 function wardBoardHtml(S){
   const P = S.P, n = P.n, cols = [], cell = n === 6 ? 40 : 50;
   for (let c = 0; c < n; c++){ cols.push(`${cell}px`); if (c < n - 1) cols.push("14px"); }
-  const mark = (a, b) => { const dot = (P.dots || []).some(([x, y]) => (x === a && y === b) || (x === b && y === a)); if (dot) return `<i class="wdot" title="마력 차이 1">●</i>`;
-    const ar = (P.arrows || []).find(([x, y]) => (x === a && y === b) || (x === b && y === a)); if (!ar) return "";
+  const mark = (a, b) => { const dot = wardPairs(P.dots).some(([x, y]) => (x === a && y === b) || (x === b && y === a)); if (dot) return `<i class="wdot" title="마력 차이 1">●</i>`;
+    const ar = wardPairs(P.arrows).find(([x, y]) => (x === a && y === b) || (x === b && y === a)); if (!ar) return "";
     const horiz = b === a + 1, bigFirst = ar[0] === a; return `<i class="warr" title="벌어진 쪽 마력이 더 세요">${horiz ? (bigFirst ? "&gt;" : "&lt;") : (bigFirst ? "∨" : "∧")}</i>`; };
   let html = "";
   for (let r = 0; r < n; r++){
@@ -174,8 +179,8 @@ function wardRulesHtml(P){
   const n = P.n, els = [...Array(n).keys()].sort((a, b) => wardPw(a) - wardPw(b));
   const r = [`가로줄·세로줄마다 ${n}원소가 한 번씩`];
   if (P.foe) r.push(`상극은 가로세로로 붙을 수 없어요: ${WARD_FOE.filter(([a, b]) => a < n && b < n).map(([a, b]) => `${WARD_EL[a].ic}–${WARD_EL[b].ic}`).join(" · ")}`);
-  if ((P.dots || []).length) r.push(`<span class="wdot">●</span> 금빛 점으로 이어진 두 칸은 마력 차이가 1`);
-  if ((P.arrows || []).length) r.push(`<b>&gt;</b> 부등호의 벌어진 쪽 칸이 마력이 더 세요`);
+  if (wardPairs(P.dots).length) r.push(`<span class="wdot">●</span> 금빛 점으로 이어진 두 칸은 마력 차이가 1`);
+  if (wardPairs(P.arrows).length) r.push(`<b>&gt;</b> 부등호의 벌어진 쪽 칸이 마력이 더 세요`);
   if (P.box) r.push(`색이 다른 2×3 구역 안에도 한 번씩`);
   return `<div class="wrules"><div class="muted" style="font-size:12px">마력 ${els.map(v => `${WARD_EL[v].ic}${wardPw(v)}`).join(" · ")}</div>${r.map(x => `<div>· ${x}</div>`).join("")}</div>`;
 }
