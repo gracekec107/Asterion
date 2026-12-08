@@ -72,9 +72,12 @@ function finishTower(win){
     addLog("힘이 다해 탑 아래로 미끄러져 내려왔다…", "s");
   }
 }
+// 별빛 계단: 먼저 확인을 받고 오른다 (towerSkipAsk = 확인 창이 열려 있음)
+let towerSkipAsk = false;
 function towerSkip(){
   const T = towerMe(), to = Math.floor((T.best || 0) * TOWER_SKIP);
-  if (to <= T.week.floor) return;
+  towerSkipAsk = false;
+  if (to <= T.week.floor){ render(); return; }
   T.week.floor = to; save(); towerPush(); render(); toast(`별빛 계단을 타고 ${to}층까지 단숨에 올라갔어요.`);
 }
 function towerPush(){
@@ -130,8 +133,12 @@ function towerView(){
       <div class="row" style="gap:10px;align-items:center"><span class="sigil" style="--hc:${HOUSES[foe.house].color}"></span><b style="font-size:16px">${esc(foe.name)}</b><span class="lvl">${foe.cls > 1 ? foe.cls + "클래스 · " : ""}LV ${foe.level}</span></div>
       ${boss && TRAITS[foe.trait] ? `<div class="muted" style="font-size:13px">${TRAITS[foe.trait].sym} ${TRAITS[foe.trait].title} · ${traitDesc(foe.trait, foe.awaken)} · 체력이 1.3배예요</div>` : ""}
       <div style="font-size:13px"><span class="muted">${n > (T.best || 0) ? "첫 돌파 보상" : "다시 돌파 보상"}</span> · ${n > (T.best || 0) ? towerRewardText(n) : `금화 +${10 + n * 3} · 경험치 +${15 + n * 5}`}</div>
+      ${skipTo > T.week.floor && towerSkipAsk ? `<div class="notice stack" style="gap:8px;font-size:13.5px">
+        <div>✨ <b>별빛 계단</b>으로 <b class="num" style="color:var(--brass)">${skipTo}층</b>까지 바로 올라갈까요?</div>
+        <div class="muted" style="font-size:12.5px">· ${T.week.floor + 1}층부터 ${skipTo}층까지는 싸우지 않고 지나가서, 그 층들의 돌파 보상은 받지 않아요.<br>· 이번 주 탑 기록은 ${skipTo}층부터 이어지고, 한 번 오르면 되돌릴 수 없어요.</div>
+        <div class="row" style="gap:6px;justify-content:flex-end"><button class="btn" data-tower="skipNo">그만두기</button><button class="btn primary" data-tower="skip">${skipTo}층까지 오르기</button></div></div>` : ""}
       <div class="row" style="gap:6px;justify-content:flex-end;flex-wrap:wrap">
-        ${skipTo > T.week.floor ? `<button class="btn" data-tower="skip" title="최고 기록의 70%까지 바로 올라가요 (보상 없음)">별빛 계단 · ${skipTo}층까지 바로 오르기</button>` : ""}
+        ${skipTo > T.week.floor && !towerSkipAsk ? `<button class="btn" data-tower="skipAsk" title="최고 기록의 70%까지 바로 올라가요 (보상 없음)">별빛 계단 · ${skipTo}층까지 바로 오르기</button>` : ""}
         <button class="btn primary" data-tower="fight" ${battle || pendingEvent || tired ? "disabled" : ""}>${tired ? "너무 지쳤어요" : `${n}층 도전 (피로 +${TOWER_FATIGUE})`}</button></div>
     </div>
     <div class="panel stack" style="font-size:13px"><span class="label">층마다 받는 보상</span>

@@ -24,6 +24,8 @@ document.addEventListener("click", ev => {
   if (d.duo){ duoClick(d); return; }
   if (d.tower === "fight"){ startTowerFight(); return; }
   if (d.fishClaim){ claimFishPrize(); return; }
+  if (d.tower === "skipAsk"){ towerSkipAsk = true; render(); return; }
+  if (d.tower === "skipNo"){ towerSkipAsk = false; render(); return; }
   if (d.tower === "skip"){ towerSkip(); return; }
   if (d.board || d.bopen || d.bcat || d.bcatW || d.bcmtDel || d.breply){ boardClick(d); return; }
   if (d.mktItem){ market.sel.item = d.mktItem; market.sel.n = 1; render(); return; }
