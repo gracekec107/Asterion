@@ -661,6 +661,7 @@ function dormAction(a, id){
   else if (a === "make"){ dormMake(id); return; }
   else if (a === "buy"){ dormBuy(id); return; }
   else if (a === "crank"){ dormCozyRankLoad(true); return; }
+  else if (a === "fold"){ dorm.fold = !dorm.fold; if (dorm.fold){ dorm.edit = false; dorm.pick = null; dorm.sel = null; } try { localStorage.setItem("asterion-dorm-fold", dorm.fold ? "1" : "0"); } catch(e){} }
   render();
 }
 function dormCost(F){ const parts = []; for (const k in F.need || {}) parts.push(`${MATS[k].name} ${F.need[k]}`); for (const k in F.crops || {}) parts.push(`${SEEDS[k].name} ${F.crops[k]}`); if (F.gold) parts.push(`금화 ${F.gold}`); return parts.join(" · "); }
@@ -770,10 +771,15 @@ function dexHtml(){
 }
 
 /* ---- 화면 ---- */
+// 내 방 칸 접기: 이 기기에만 기억한다
+try { dorm.fold = localStorage.getItem("asterion-dorm-fold") === "1"; } catch(e){}
 function dormPanel(){
   dormKeepsakes();
   const R = myRoom(), cozy = roomCozy(), sel = R.items.find(it => it.u === dorm.sel);
   if (online.db && (!R.pubAt || Date.now() - R.pubAt > 86400000)) dormPublishSoon();   // 하루에 한 번은 공개용 방 문서를 새로
+  if (dorm.fold) return `<div class="panel" id="dorm-panel"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <span class="row" style="gap:10px;align-items:center"><span class="label">🏠 내 방</span><span class="muted" style="font-size:12.5px">${roomN(R)}×${roomN(R)} · 아늑함 <b class="num" style="color:var(--brass)">${cozy}</b> · 꿈결 경험치 +${Math.round(roomCozyBonus() * 1000) / 10}%</span></span>
+      <button class="btn mini" data-dorm="fold" aria-expanded="false">▼ 펼치기</button></div></div>`;
   requestAnimationFrame(dormDraw);
   const tags = new Set(R.items.map(it => FURN[it.id].tag).filter(Boolean)), basics = [["bed","침대"],["light","조명"],["rug","러그"]];
   const kindName = { floor:"가구", rug:"러그", wall:"벽 장식", garland:"벽 장식", prop:"소품" };
@@ -797,7 +803,7 @@ function dormPanel(){
   return `<div class="panel stack" id="dorm-panel">
     <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
       <span class="label">🏠 내 방</span>
-      <button class="btn mini${dorm.edit ? " primary" : ""}" data-dorm="edit">${dorm.edit ? "꾸미기 끝내기" : "🛋️ 꾸미기"}</button>
+      <span class="row" style="gap:6px"><button class="btn mini${dorm.edit ? " primary" : ""}" data-dorm="edit">${dorm.edit ? "꾸미기 끝내기" : "🛋️ 꾸미기"}</button><button class="btn mini" data-dorm="fold" aria-expanded="true" title="내 방 칸 접기">▲ 접기</button></span>
     </div>
     ${!dorm.edit && dshopOpen() ? `<div class="notice" style="font-size:12.5px">🛋️ 주말이라 <b style="color:var(--brass);font-weight:600">별빛 가구점</b>이 열렸어요. 「꾸미기 → 가구점」에서 이번 주 가구를 볼 수 있어요.</div>` : ""}
     <div class="dormview">${dormCanvas(roomN(R), "내 방 그림")}</div>
