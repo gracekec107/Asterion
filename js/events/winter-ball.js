@@ -255,22 +255,37 @@ async function ballEat(tid){
 }
 
 /* ---- 랭킹과 보상 ---- */
+// 공동 순위: 같은 점수는 같은 순위 (1, 1, 1, 4 …). 1위가 다섯 팀이면 다섯 팀 모두 1위
+function ballRankUp(L, f){ L.sort((a, b) => (b[f] || 0) - (a[f] || 0) || (a.at || 0) - (b.at || 0));
+  L.forEach((x, i) => { x.rank = i && Math.round(L[i - 1][f] || 0) === Math.round(x[f] || 0) ? L[i - 1].rank : i + 1; }); return L.filter(x => (x[f] || 0) > 0); }
 function ballTopLoad(force){
   if (!online.db || (!force && Date.now() - ball.top.at < 60000)) return; ball.top.at = Date.now();
-  const byScore = (f) => (a, b) => (b[f] || 0) - (a[f] || 0) || (a.at || 0) - (b.at || 0);
-  ballCol("pairs").orderBy("total", "desc").limit(20).get().then(qs => { ball.top.pair = qs.docs.map(d => ({ id:d.id, ...d.data() })).sort(byScore("total")); if (tab === "ball") render(); }).catch(e => console.warn("파트너 랭킹:", e && e.code));
-  ballCol("p").orderBy("solo", "desc").limit(20).get().then(qs => { ball.top.solo = qs.docs.map(d => ({ id:d.id, ...d.data() })).filter(x => !x.partner).sort(byScore("solo")); if (tab === "ball") render(); }).catch(e => console.warn("혼자 추기 랭킹:", e && e.code));
+  ballCol("pairs").orderBy("total", "desc").limit(40).get().then(qs => { ball.top.pair = ballRankUp(qs.docs.map(d => ({ id:d.id, ...d.data() })), "total"); if (tab === "ball") render(); }).catch(e => console.warn("파트너 랭킹:", e && e.code));
+  ballCol("p").orderBy("solo", "desc").limit(40).get().then(qs => { ball.top.solo = ballRankUp(qs.docs.map(d => ({ id:d.id, ...d.data() })).filter(x => !x.partner), "solo"); if (tab === "ball") render(); }).catch(e => console.warn("혼자 추기 랭킹:", e && e.code));
+  if (ballEnded()) ballExactRank();
+}
+// 끝난 뒤 내 정확한 순위: 내 점수보다 높은 기록이 몇 개인지 센다 (목록에 다 안 들어와도 공동 순위를 놓치지 않게)
+function ballExactRank(){
+  if (!online.db || ball.exactBusy) return; const B = myBall(); ball.exactBusy = true;
+  const pair = !!B.partner, ref = pair ? ballRef(`pairs/${pairIdOf(online.uid, B.partner)}`) : ballRef(`p/${online.uid}`), f = pair ? "total" : "solo";
+  ref.get().then(sn => { const sc = sn.exists ? Math.round(sn.data()[f] || 0) : 0;
+      if (!sc) return { kind:pair ? "pair" : "solo", rank:0, score:0 };
+      return ballCol(pair ? "pairs" : "p").where(f, ">", sc).limit(10).get().then(qs => ({ kind:pair ? "pair" : "solo", rank:qs.docs.length >= 10 ? 0 : qs.docs.length + 1, score:sc })); })
+    .then(r => { ball.exact = r; if (tab === "ball") render(); renderTabs(); })
+    .catch(e => console.warn("내 무도회 순위:", e && e.code))
+    .finally(() => { ball.exactBusy = false; });
 }
 // 내 순위: { kind:"pair"|"solo", rank(1부터, 없으면 0) }
 function ballMyRank(){
   const B = myBall();
-  if (B.partner){ const pid = pairIdOf(online.uid, B.partner), L = ball.top.pair; return { kind:"pair", rank:L ? L.findIndex(x => x.id === pid) + 1 : 0, loaded:!!L }; }
-  const L = ball.top.solo; return { kind:"solo", rank:L ? L.findIndex(x => x.id === online.uid) + 1 : 0, loaded:!!L };
+  if (ballEnded() && ball.exact) return { ...ball.exact, loaded:true, exact:true };
+  if (B.partner){ const pid = pairIdOf(online.uid, B.partner), L = ball.top.pair; const x = L && L.find(y => y.id === pid); return { kind:"pair", rank:x ? x.rank : 0, loaded:!!L }; }
+  const L = ball.top.solo, x = L && L.find(y => y.id === online.uid); return { kind:"solo", rank:x ? x.rank : 0, loaded:!!L };
 }
 function ballClaimable(){
   if (!me || !ballEnded() || !ballVisible()) return null;
   const B = myBall(); if (B.got.rank) return null;
-  const r = ballMyRank(); return r.rank >= 1 && r.rank <= 10 ? r : null;
+  const r = ballMyRank(); return r.exact && r.rank >= 1 && r.rank <= 10 ? r : null;   // 보상은 정확한 순위로만
 }
 function ballClaim(){
   const r = ballClaimable(); if (!r) return; const B = myBall();
@@ -416,7 +431,7 @@ function ballRankRows(kind){
   const L = kind === "pair" ? ball.top.pair : ball.top.solo; if (L === null) return `<div class="muted" style="font-size:12.5px">불러오는 중…</div>`;
   if (!L.length) return `<div class="muted" style="font-size:12.5px">아직 기록이 없어요.</div>`;
   const me2 = kind === "pair" ? (myBall().partner ? pairIdOf(online.uid, myBall().partner) : "") : online.uid;
-  return `<div class="stack" style="gap:4px">${L.slice(0, 20).map((r, i) => { const mine = r.id === me2;
+  return `<div class="stack" style="gap:4px">${L.filter(r => r.rank <= 20).map(r => { const mine = r.id === me2, i = r.rank - 1;
     const who = kind === "pair" ? r.u.map(u => `<span class="plink"${pAttr(u)}>${esc((r.n && r.n[u]) || personOf(u).name)}</span>`).join(" <span class='muted'>&amp;</span> ") : `<span class="row plink" style="gap:6px;align-items:center"${pAttr(r.id)}>${avatar(personOf(r.id, r), 22)}${esc(r.name || personOf(r.id).name)}</span>`;
     return `<div class="row ballrank${mine ? " mine" : ""}" style="justify-content:space-between;align-items:center;gap:8px;font-size:13.5px"><span class="row" style="gap:8px;align-items:center;min-width:0"><span class="num muted" style="width:20px">${i < 3 ? ["🥇","🥈","🥉"][i] : i + 1}</span>${who}${mine ? ` <span class="chip" style="margin:0">나</span>` : ""}</span><b class="num">${Math.round((kind === "pair" ? r.total : r.solo) || 0).toLocaleString()}</b></div>`; }).join("")}</div>`;
 }
@@ -426,7 +441,7 @@ function ballRankHtml(){
     <div class="row" style="gap:6px"><button class="pick" data-ball="rk" data-id="pair" aria-pressed="${ball.rk === "pair"}">💞 파트너 랭킹</button><button class="pick" data-ball="rk" data-id="solo" aria-pressed="${ball.rk === "solo"}">🕯️ 혼자 추기 랭킹</button><button class="btn mini" data-ball="rankRe" style="margin-left:auto">새로 보기</button></div>
     ${r.loaded ? `<div class="notice" style="font-size:13px">나는 <b>${r.kind === "pair" ? "파트너" : "혼자 추기"} 랭킹</b>${r.rank ? ` <b style="color:var(--brass)" class="num">${r.rank}위</b>` : " 20위 밖"}이에요.</div>` : ""}
     ${ballRankRows(ball.rk)}
-    <div class="stack" style="gap:3px;font-size:12.5px"><span class="label">보상 (두 랭킹 각각 · 12월 13일 자정에 확정)</span>
+    <div class="stack" style="gap:3px;font-size:12.5px"><span class="label">보상 (두 랭킹 각각 · 12월 13일 자정에 확정 · 같은 점수는 같은 순위)</span>
       <div>· 1~3위: 금화 ${BALL_RW.top3.gold} · 가구 「얼음 피아노」 · 칭호 「별빛 무도회의 주인공」</div>
       <div>· 4~10위: 금화 ${BALL_RW.top10.gold} · 칭호 「우아한 한 쌍」(파트너) / 「빛나는 독무」(혼자 추기)</div>
       <div class="muted">· 한 곡이라도 추면 가구 「별빛 샹들리에」와 칭호 「무도회의 손님」 · 파트너 랭킹 보상은 두 사람이 각자 받아요</div></div></div>`;
@@ -436,7 +451,7 @@ function ballFinaleHtml(){
   return `<div class="panel stack ballfinale"><span class="label">🌠 무도회가 끝났어요</span>
     <canvas id="ball-rain" width="420" height="150" class="ballrain" aria-label="별비"></canvas>
     <p class="muted" style="margin:0;font-size:13px">일곱째 밤, <b class="num">${n}</b>명이 마지막 왈츠를 췄고 학원 하늘에 별비가 내렸어요. 함께해 줘서 고마워요!</p>
-    ${!r.loaded ? `<div class="muted" style="font-size:12.5px">최종 순위를 불러오는 중…</div>`
+    ${!r.exact && !B.got.rank ? `<div class="muted" style="font-size:12.5px">최종 순위를 확인하는 중…</div>`
       : B.got.rank ? `<div class="notice" style="font-size:13px">🏆 순위 보상을 받았어요.</div>`
       : cl ? `<div class="row" style="justify-content:space-between;align-items:center;gap:8px"><span>${cl.kind === "pair" ? "파트너" : "혼자 추기"} 랭킹 <b class="num" style="color:var(--brass)">${cl.rank}위</b></span><button class="btn primary" data-ball="claim">보상 받기</button></div>`
       : `<div class="muted" style="font-size:12.5px">${r.rank ? `${r.kind === "pair" ? "파트너" : "혼자 추기"} 랭킹 ${r.rank}위로 무도회를 마쳤어요.` : "다음 무도회에서 만나요."}</div>`}</div>`;
