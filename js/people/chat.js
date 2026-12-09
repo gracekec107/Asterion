@@ -9,9 +9,27 @@ const STAFF_ID = "staff", STAFF_NAME = "운영진";
 const STAFF_PERSON = { id:STAFF_ID, name:STAFF_NAME, house:"pyra", level:1, cls:1, staff:true };
 const staff = { mine:null, mineUnsub:null, inbox:[], inboxUnsub:null, log:{}, logUnsub:null, logRoom:"" };
 function isStaffInbox(o){ o = o || chat.open; return !!(o && o.kind === "staff" && o.id !== online.uid && notice.admin); }
+/* ---- 새 메시지 알림 소리 ----
+   방별로 마지막 메시지 시각(lastAt)이 새로 커졌고, 상대가 보낸 것이고, 지금 보고 있는 방이 아니면 울린다.
+   대상: 1:1·단체 대화, 운영진 문의(학생: 운영진의 답장 · 운영진: 학생의 새 문의). 광장·오픈 채팅·클럽은 울리지 않는다.
+   처음 목록을 받을 때 쌓여 있던 메시지에는 울리지 않고, 연달아 와도 몇 초에 한 번만 울린다. 소리 켜기/끄기 설정을 따른다. */
+const chatPing = { seen:{}, base:{}, at:0 };
+function chatPingCheck(group, list, fromOther, openKind){
+  const first = !(group in chatPing.base); if (first) chatPing.base[group] = Date.now();
+  let ring = false;
+  for (const r of list){ if (!r) continue;
+    const k = group + ":" + r.id, at = r.lastAt || 0, prev = chatPing.seen[k];
+    chatPing.seen[k] = Math.max(prev || 0, at);
+    if (first || at <= (prev !== undefined ? prev : chatPing.base[group]) || !fromOther(r)) continue;
+    const viewing = tab === "chat" && chat.open && chat.open.kind === openKind && chat.open.id === r.id && document.visibilityState === "visible";
+    if (!viewing) ring = true;
+  }
+  if (ring && Date.now() - chatPing.at > 3500){ chatPing.at = Date.now(); playSound("chat"); }
+}
 function staffStart(db, uid){
   staffStop();
-  staff.mineUnsub = db.doc(`staffrooms/${uid}`).onSnapshot(sn => { const before = chatUnreadCount(); staff.mine = sn.exists ? { id:uid, ...sn.data() } : null; afterChatChange(chatUnreadCount() > before); },
+  staff.mineUnsub = db.doc(`staffrooms/${uid}`).onSnapshot(sn => { const before = chatUnreadCount(); staff.mine = sn.exists ? { id:uid, ...sn.data() } : null;
+    chatPingCheck("staffMine", [staff.mine], r => r.lastBy === STAFF_ID, "staff"); afterChatChange(chatUnreadCount() > before); },
     e => console.warn("운영진 문의방:", e && e.code));
 }
 function staffInboxStart(){
@@ -19,6 +37,7 @@ function staffInboxStart(){
   staff.inboxUnsub = online.db.collection("staffrooms").orderBy("lastAt", "desc").limit(100).onSnapshot(qs => {
     const before = chatUnreadCount();
     staff.inbox = qs.docs.filter(d => d.exists).map(d => ({ id:d.id, ...d.data() })).filter(r => r.id !== online.uid);
+    chatPingCheck("staffInbox", staff.inbox, r => r.lastBy && r.lastBy !== STAFF_ID, "staff");
     afterChatChange(chatUnreadCount() > before);
   }, e => console.warn("운영진 문의함:", e && e.code));
 }
@@ -106,6 +125,7 @@ function startChat(db, uid){
     const before = chatUnreadCount();
     chat.rooms = qs.docs.filter(d => d.exists).map(d => ({ id:d.id, ...d.data() })).filter(r => r.type === "dm").sort((a,b) => (b.lastAt||0) - (a.lastAt||0));
     if (chat.open && chat.open.kind === "room" && !chat.rooms.find(r => r.id === chat.open.id)) closeConv();
+    chatPingCheck("rooms", chat.rooms.filter(dmVisible), r => r.lastBy && r.lastBy !== online.uid, "room");
     afterChatChange(chatUnreadCount() > before);
   }, err => console.warn("대화 목록을 불러오지 못했어요:", err && err.code));
 }
@@ -138,7 +158,7 @@ function watchClubRoom(){
   }, err => console.warn("전투클럽 부실을 불러오지 못했어요:", err && err.code));
 }
 function stopChat(){
-  staffStop();
+  staffStop(); chatPing.seen = {}; chatPing.base = {};
   if (chat.roomsUnsub) chat.roomsUnsub(); if (chat.msgsUnsub) chat.msgsUnsub(); if (chat.openUnsub) chat.openUnsub();
   chat.chUnsubs.forEach(u => u());
   Object.assign(chat, { autoOpened:false, open:null, rooms:[], openRooms:[], openUnsub:null, msgs:[], roomsUnsub:null, msgsUnsub:null, chUnsubs:[], chWatched:"", chLatest:{}, mode:null, showMembers:false });
