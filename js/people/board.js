@@ -259,7 +259,8 @@ function rosterView(){
   const all = [{...me, id:online.uid||"me", self:true}, ...opponents()].sort(byLevel);
   return `<section class="stack">
     <div class="panel stack">
-      <div class="label">학생 명부 · 클래스·레벨순</div>
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px"><div class="label">학생 명부 · 클래스·레벨순</div>
+        <span class="row" style="gap:8px;align-items:center"><span class="muted" style="font-size:12px">${rosterBusy ? "불러오는 중…" : rosterAt ? `${Math.max(0, Math.floor((Date.now() - rosterAt) / 60000))}분 전에 받은 명부` : ""}</span><button class="btn mini" data-roster-reload ${rosterBusy ? "disabled" : ""}>새로 보기</button></span></div>
       ${all.length <= 1 ? `<div class="notice">아직 다른 학생이 없어요. 친구에게 게임 주소를 알려 주세요.</div>` : ""}
       ${rosterFallback && notice.admin ? `<div class="notice" style="color:var(--warn)">운영자 안내: Firestore 규칙에 <b>roster</b> 부분이 없어서 예전 방식(사용량이 많은 방식)으로 명부를 불러오고 있어요. 새 firestore-rules.txt를 게시해 주세요.</div>` : ""}
       <div class="tbl"><table><thead><tr><th>순위</th><th>이름</th><th>탑</th><th>운명의 성좌</th><th style="text-align:right">클래스 · 레벨</th><th></th></tr></thead><tbody>
@@ -278,3 +279,4 @@ function rosterView(){
     </div>
   </section>`;
 }
+document.addEventListener("click", ev => { if (ev.target.closest && ev.target.closest("[data-roster-reload]")){ rosterLoad(true); render(); } });

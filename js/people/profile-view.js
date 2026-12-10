@@ -3,7 +3,7 @@ let profileId = null, pBioOpen = false;
 function profileData(id){
   if (!id) return null;
   if (me && (id === online.uid || id === "me")) return { self:true, id:online.uid, raw:me, st:{ ...me, id:online.uid } };
-  const st = opponents().find(o => o.id === id); if (!st) return null;
+  const st = opponents().find(o => o.id === id); if (!st){ needStudent(id); return null; }
   const sum = (online.roster || []).find(r => r.id === id) || {};
   loadFull(id);
   const full = fullCache[id] && fullCache[id].data;
@@ -96,6 +96,8 @@ document.addEventListener("click", ev => { const z = ev.target.closest("[data-ph
 function renderProfile(){
   let box = document.getElementById("pmodal");
   const P = profileId && me ? profileData(profileId) : null;
+  // 명부를 받아 오지 않은 학생이면 한 명만 읽어 온 뒤 다시 연다
+  if (!P && profileId && me && typeof rosterPending !== "undefined" && rosterPending.has(profileId)){ const id = profileId; setTimeout(() => { if (profileId === id) renderProfile(); }, 400); return; }
   if (!P){ if (box) box.remove(); profileId = null; document.body.classList.remove("pmodal-open"); return; }
   if (!box){ box = document.createElement("div"); box.id = "pmodal"; box.className = "pmodal"; document.body.appendChild(box); }
   const sc = box.querySelector(".pcard") ? box.querySelector(".pcard").scrollTop : 0;

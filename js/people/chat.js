@@ -461,7 +461,7 @@ function convHeadHtml(){
 }
 function updateConvHead(){ const h = document.getElementById("chat-head"); if (h) h.innerHTML = convHeadHtml(); }
 function pickerHtml(excludeIds, multi){
-  const q = chat.query.trim().toLowerCase();
+  const q = chat.query.trim().toLowerCase(); rosterLoad();
   const all = opponents().filter(o => !excludeIds.includes(o.id)).sort((a,b) => a.name.localeCompare(b.name, "ko"));
   const hits = (q ? all.filter(o => (o.name||"").toLowerCase().includes(q)) : all).slice(0, 10);
   if (!hits.length) return `<p class="muted" style="margin:4px 2px;font-size:13px">${q ? "그 이름의 학생이 없어요." : "초대할 수 있는 학생이 없어요."}</p>`;

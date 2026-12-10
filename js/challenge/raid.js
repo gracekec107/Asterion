@@ -85,7 +85,7 @@ async function raidSummonNext(){
   try {
     const cur = raidBossObj(), i = RAID_BOSSES.findIndex(b => b.key === cur.key), nb = RAID_BOSSES[(i + 1) % RAID_BOSSES.length];
     const n = (raid.doc.n || 1) + 1, nid = `${raid.base}-${n}`;
-    await online.db.doc(`raids/${nid}`).set(raidDocFor(nb.key, n));
+    await rosterReady(); await online.db.doc(`raids/${nid}`).set(raidDocFor(nb.key, n));
     await online.db.doc(`raids/${raid.id}`).update({ next:nid });
     toast(`✦ ${nb.name}을(를) 불러냈어요! 학생들이 새로 도전할 수 있어요.`);
   } catch(e){ toast(`보스를 부르지 못했어요. (${(e && e.code) || "오류"} · Firestore 규칙을 확인해 주세요)`); }
@@ -96,7 +96,7 @@ async function ensureRaidDoc(db, id){
   try {
     const snap = await db.doc(`raids/${id}`).get();
     if (!snap.exists){
-      await db.doc(`raids/${id}`).set(raidDocFor(raidBossFor().key, 1));
+      await rosterReady(); await db.doc(`raids/${id}`).set(raidDocFor(raidBossFor().key, 1));
     }
   } catch(e){ console.warn("레이드를 열지 못했어요:", e && e.code); }
   raid.loading = false;

@@ -70,6 +70,7 @@ function personLine(st, size=40){
 function friendResultsHtml(){
   const q = friendQuery.trim().toLowerCase();
   if (!q) return "";
+  rosterLoad();   // 이름으로 찾으려면 명부가 필요하다
   const found = opponents().filter(o => o.name && o.name.toLowerCase().includes(q)).slice(0, 12);
   return found.length ? `<div class="flist">${found.map(o => `<div class="fcard">${personLine(o, 34)}<div>${relButton(o.id)}</div></div>`).join("")}</div>`
     : `<p class="muted" style="margin:0;font-size:13px">‘${esc(friendQuery.trim())}’ 이름의 학생이 없어요.</p>`;

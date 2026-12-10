@@ -87,7 +87,7 @@ function relPanel(){
 }
 function relResultsHtml(){
   const q = (relEdit && relEdit.query || "").trim().toLowerCase();
-  const all = opponents().slice().sort((a,b) => a.name.localeCompare(b.name, "ko"));
+  rosterLoad(); const all = opponents().slice().sort((a,b) => a.name.localeCompare(b.name, "ko"));
   const hits = (q ? all.filter(o => (o.name||"").toLowerCase().includes(q)) : all).slice(0, 8);
   const more = (q ? all.filter(o => (o.name||"").toLowerCase().includes(q)).length : all.length) - hits.length;
   return `${hits.length ? hits.map(o => `<button type="button" class="rhit" data-rel="pick" data-v="${esc(o.id)}">${avatar(o, 28)}<span class="nm">${esc(o.name)}</span><span class="muted" style="font-size:12px"><span class="sigil" style="--hc:${HOUSES[o.house].color}"></span>${HOUSES[o.house].name} · ${clsOf(o)}클래스</span></button>`).join("")

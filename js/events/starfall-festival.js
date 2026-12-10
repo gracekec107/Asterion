@@ -66,6 +66,7 @@ async function ensureFestDoc(db, id){
   try {
     const sn = await db.doc(`festivals/${id}`).get();
     if (!sn.exists){
+      await rosterReady();
       const now = Date.now(), active = 1 + opponents().filter(o => now - lastSeenOf(o) < 7*86400000).length;
       await db.doc(`festivals/${id}`).set({ target:Math.max(300, active * 60), players:active, createdAt:now, createdBy:online.uid });
     }

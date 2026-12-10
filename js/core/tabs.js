@@ -43,6 +43,7 @@ document.addEventListener("compositionstart", () => { imeComposing = true; });
 document.addEventListener("compositionend", () => { imeComposing = false; if (imeRenderLater){ imeRenderLater = false; setTimeout(render, 0); } });
 function render(){
   try { if (online.db) raidHitsWatch(raidHitsWanted()); } catch(e){}
+  if ((tab === "roster" || tab === "contest") && typeof rosterLoad === "function") rosterLoad();   // 명부는 명부·대항전 탭을 열 때만 받아 온다
   renderMeta(); renderTabs();
   const v = $("#view");
   if (imeComposing && v && v.contains(document.activeElement)){ imeRenderLater = true; return; }

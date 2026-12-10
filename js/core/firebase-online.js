@@ -76,16 +76,33 @@ document.addEventListener("click", ev => { if (ev.target.id === "sess-retake") l
 const FB_ON = !!(window.firebase && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId);
 let authUser = null, authReady = !FB_ON, rosterOn = false, rosterUnsub = null, beatOn = false;
 let login = { mode:"login", error:"", busy:false, info:"" };
-function startRoster(db){
-  if (rosterOn) return; rosterOn = true;
-  let first = true;
-  rosterUnsub = db.collection("roster").orderBy("level","desc").limit(300).onSnapshot(qs => {
+// 학생 명부: 실시간으로 계속 받지 않고, 「학생 명부」 탭을 열 때만 한 번 받아 온다.
+// 3분 안에 다시 열면 받아 둔 것을 그대로 쓰고, 「새로 보기」로 바로 다시 받을 수 있다.
+// 명부에 없는 학생의 이름·탑은 needStudent가 필요할 때 한 명씩 읽는다 (채팅·친구·선물 등).
+const ROSTER_TTL = 3 * 60000;
+let rosterAt = 0, rosterBusy = false, rosterDb = null;
+function startRoster(db){ rosterDb = db; rosterOn = true; if (tab === "roster") rosterLoad(); }
+let rosterP = null;
+function rosterLoad(force){
+  const db = rosterDb || online.db; if (!db) return Promise.resolve();
+  if (rosterBusy) return rosterP || Promise.resolve();
+  if (!force && rosterAt && Date.now() - rosterAt < ROSTER_TTL) return Promise.resolve();
+  rosterBusy = true;
+  const q = rosterFallback ? db.collection("students").orderBy("level","desc").limit(200) : db.collection("roster").orderBy("level","desc").limit(300);
+  return rosterP = q.get().then(qs => {
+    rosterBusy = false; rosterAt = Date.now();
     online.roster = qs.docs.filter(d => d.exists).map(d => ({ id:d.id, ...d.data() }));
     refreshPeers();
-    if (tab === "roster" || tab === "contest" || (!me && draft && draft.step === 1 && !houseCnt.exact)) render(); else { renderMeta(); renderTabs(); }
-    if (first){ first = false; rosterLoaded = true; setTimeout(maybeBackfill, 2000); }
-  }, err => { console.warn("명부를 불러오지 못했어요:", err && err.code); if (err && err.code === "permission-denied") startRosterFallback(db); });
+    if (tab === "roster" || tab === "contest" || tab === "friends" || tab === "chat" || tab === "profile") render(); else { renderMeta(); renderTabs(); }
+    if (!rosterLoaded){ rosterLoaded = true; setTimeout(maybeBackfill, 2000); }
+  }).catch(err => {
+    rosterBusy = false; console.warn("명부를 불러오지 못했어요:", err && err.code);
+    // 명부 규칙이 아직 없어서 읽지 못하면, 예전 방식(학생 문서)으로 한 번 더
+    if (err && err.code === "permission-denied" && !rosterFallback){ rosterFallback = true; console.warn("명부(roster)를 읽지 못해 예전 방식으로 불러와요. Firestore 규칙에 roster 부분을 넣어 주세요."); return rosterLoad(true); }
+  });
 }
+// 학생 전체가 꼭 필요한 일(레이드·축제 목표 정하기)은 명부를 먼저 받아 온 뒤에
+function rosterReady(){ return rosterAt ? Promise.resolve() : rosterLoad(); }
 let rosterLoaded = false, backfillTried = false;
 function maybeBackfill(){
   if (backfillTried || !rosterLoaded || !notice.admin) return;
@@ -106,16 +123,7 @@ function needStudent(id){
     clearTimeout(extraTimer); extraTimer = setTimeout(() => { refreshPeers(); if (!battle && !imeComposing) render(); else renderTabs(); }, 150);
   }).catch(() => { rosterPending.delete(id); });
 }
-// 명부 규칙이 아직 없어서 읽지 못하면, 예전 방식(학생 문서 실시간)으로 돌아간다
-function startRosterFallback(db){
-  if (rosterFallback) return; rosterFallback = true;
-  console.warn("명부(roster)를 읽지 못해 예전 방식으로 불러와요. Firestore 규칙에 roster 부분을 넣어 주세요.");
-  rosterUnsub = db.collection("students").orderBy("level","desc").limit(200).onSnapshot(qs => {
-    online.roster = qs.docs.filter(d => d.exists).map(d => ({ id:d.id, ...d.data() }));
-    refreshPeers(); if (tab === "roster" || tab === "contest") render(); else { renderMeta(); renderTabs(); }
-  }, err => console.warn("명부를 불러오지 못했어요:", err && err.code));
-}
-function stopRoster(){ if (rosterUnsub){ try { rosterUnsub(); } catch(e){} } rosterUnsub = null; rosterOn = false; rosterFallback = false; }
+function stopRoster(){ if (rosterUnsub){ try { rosterUnsub(); } catch(e){} } rosterUnsub = null; rosterOn = false; rosterFallback = false; rosterAt = 0; }
 function startBeat(){
   if (beatOn) return; beatOn = true;
   setInterval(() => { refreshPeers(); renderMeta(); }, 60000);
