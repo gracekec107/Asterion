@@ -1,6 +1,7 @@
 /* ============ 온라인 연결 (Firebase) ============ */
-/* 접속 표시: Realtime Database의 status/{uid} (끊기면 서버가 자동으로 offline 처리) */
-const presence = { on:{}, at:{}, ref:null, unsubs:[], ok:false };
+/* 접속 표시: Realtime Database의 status/{uid} (끊기면 서버가 자동으로 offline 처리)
+   지금 하는 활동도 status/{uid}/task에 실시간으로 둔다 (Firestore 명부에는 넣지 않는다 → 활동이 바뀔 때마다 명부를 다시 쓰지 않는다) */
+const presence = { on:{}, at:{}, task:{}, ref:null, unsubs:[], ok:false, myTask:undefined };
 function refreshPeers(){
   online.peers = new Set(Object.keys(presence.on).filter(id => presence.on[id]));
   if (online.uid && me) online.peers.add(online.uid);
@@ -19,16 +20,23 @@ function startPresence(uid){
     };
     conn.on("value", onConn); presence.unsubs.push(() => conn.off("value", onConn));
     const all = rtdb.ref("status");
-    const put = snap => { const v = snap.val() || {}; presence.on[snap.key] = v.state === "online"; presence.at[snap.key] = Number(v.at) || 0; refreshPeers(); renderMeta(); if (["roster","friends","chat"].includes(tab) && !battle) render(); };
-    const del = snap => { delete presence.on[snap.key]; refreshPeers(); renderMeta(); };
+    const put = snap => { const v = snap.val() || {}; presence.on[snap.key] = v.state === "online"; presence.at[snap.key] = Number(v.at) || 0; presence.task[snap.key] = v.task && v.task.id ? v.task : null; refreshPeers(); renderMeta(); if (["roster","friends","chat"].includes(tab) && !battle) render(); };
+    const del = snap => { delete presence.on[snap.key]; delete presence.task[snap.key]; refreshPeers(); renderMeta(); };
     all.on("child_added", put); all.on("child_changed", put); all.on("child_removed", del);
     presence.unsubs.push(() => { all.off("child_added", put); all.off("child_changed", put); all.off("child_removed", del); });
   } catch(e){ console.warn("Realtime Database에 연결하지 못했어요:", e && e.message); }
 }
+// 내 활동을 status/{uid}/task에 올린다 (바뀌었을 때만 · Realtime Database가 없으면 아무것도 안 함)
+function pushStatus(){
+  if (!presence.ref || !me || sess.lost) return;
+  const t = me.task && me.task.id ? { id:me.task.id, place:me.task.place || null, start:me.task.start || 0, end:me.task.end || 0 } : null, key = JSON.stringify(t);
+  if (key === presence.myTask) return; presence.myTask = key;
+  presence.ref.update({ task:t }).catch(e => { presence.myTask = undefined; console.warn("활동 표시를 저장하지 못했어요:", e && e.message); });
+}
 function stopPresence(goOffline){
   if (goOffline && presence.ref){ try { presence.ref.update({ state:"offline", at:firebase.database.ServerValue.TIMESTAMP }); } catch(e){} }
   presence.unsubs.forEach(u => { try { u(); } catch(e){} });
-  Object.assign(presence, { on:{}, at:{}, ref:null, unsubs:[], ok:false });
+  Object.assign(presence, { on:{}, at:{}, task:{}, ref:null, unsubs:[], ok:false, myTask:undefined });
 }
 
 /* 한 계정은 한 곳에서만: 가장 나중에 들어온 창만 저장하고, 예전 창은 멈춘다.

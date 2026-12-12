@@ -25,7 +25,7 @@ function seenText(t){
   return `${Math.floor(m/1440)}일 전 접속`;
 }
 function doingText(st){
-  const t = st.task;
+  const t = (st && presence.task[st.id]) || st.task;   // Realtime Database의 실시간 활동 → 없으면 프로필에서 읽은 학생 문서
   if (!t || !ACTS[t.id] || !PLACES[t.place]) return "";
   if (Date.now() >= t.end) return `${PLACES[t.place].name}에서 ${ACTS[t.id].name}을(를) 마쳤어요`;
   return `${PLACES[t.place].name}에서 ${ACTS[t.id].name} 중 · ${fmtLeft(t.end - Date.now())} 남음`;

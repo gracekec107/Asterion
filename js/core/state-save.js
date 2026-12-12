@@ -88,7 +88,7 @@ async function flushSave(){
     saveStat = { at:Date.now(), err:"" };
     if (saveFails){ clearTimeout(saveRetryTimer); saveRetryTimer = null; if (saveFailToast) toast("✅ 다시 연결돼서 진행을 학원 서버에 저장했어요."); }
     saveFails = 0; saveFailToast = false;
-    pushRoster();
+    pushRoster(); if (typeof pushStatus === "function") pushStatus();
   } catch(e){
     saveFails++;
     saveStat = { at:saveStat.at, err:(e && (e.code || e.message)) || "오류", errAt:Date.now(), fails:saveFails };
@@ -130,20 +130,20 @@ const rosterSync = { last:"", at:0, timer:null, seenAt:0 };
 function summaryFrom(src){
   const pets = Array.isArray(src.pets) ? src.pets : [], pet = pets.find(x => x && x.id === src.petActive && !x.trip) || null;
   const seasons = {}; for (const k of [curSeason(), prevSeason()]) if (src.seasons && typeof src.seasons[k] === "number") seasons[k] = src.seasons[k];
-  const t = src.task && src.task.id ? { id:src.task.id, place:src.task.place || null, start:src.task.start || 0, end:src.task.end || 0 } : null;
   const bond = {}; const bm = bondMap(src); for (const k in bm) if (bm[k] > 0) bond[k] = bm[k];
   return { v:1, name:String(src.name || "").slice(0, 24), house:src.house || null, level:src.level || 1, exp:src.exp || 0, cls:Math.min(8, Math.max(1, Number(src.cls) || 1)),
     trait:src.trait || null, photo:src.thumb || null, title:typeof src.title === "string" ? src.title : null,
     pet:pet ? { id:pet.id, sp:pet.sp, name:String(pet.name || "").slice(0, 12), lv:pet.lv || 1 } : null,
     bio:typeof src.bio === "string" ? src.bio.slice(0, BIO_MAX) : "", relations:Array.isArray(src.relations) ? src.relations.slice(0, REL_MAX) : [],
-    task:t, seasons, awaken:awkOf(src), bond, duoRuns:src.duoRuns || null,
+    seasons, awaken:awkOf(src), bond, duoRuns:src.duoRuns || null,
     club:src.club && src.club.id ? { id:String(src.club.id), name:String(src.club.name || "").slice(0, CLUB_NAME_MAX), emblem:String(src.club.emblem || "").slice(0, 4) } : null };
 }
 function pushRoster(force){
   if (!online.db || !online.uid || !me || sess.lost || !me.house) return;
   // 경험치는 활동·수업·전투마다 바뀌어서, 그것만으로 다시 저장하면 접속한 모든 학생이 그때마다 명부를 다시 읽게 된다.
   // 그래서 '바뀌었는지' 비교에서는 경험치를 빼고, 다른 것이 바뀌거나 30분이 지나 다시 저장할 때 함께 올린다.
-  const sum = summaryFrom(me), { exp:_e, ...cmp } = sum, key = JSON.stringify(cmp), now = Date.now();
+  // 칭호·관계·소개는 프로필을 열 때 학생 문서에서 새로 읽으니, 그것만 바뀐 것으로는 명부를 다시 쓰지 않는다 (다른 것을 쓸 때 함께 올라간다)
+  const sum = summaryFrom(me), { exp:_e, title:_t, relations:_r, bio:_b, ...cmp } = sum, key = JSON.stringify(cmp), now = Date.now();
   const stale = now - rosterSync.seenAt > 30*60000; // 30분마다 한 번은 접속 시간과 경험치도 새로 남긴다
   if (key === rosterSync.last && !stale) return;
   const wait = 30000 - (now - rosterSync.at);

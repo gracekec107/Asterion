@@ -8,7 +8,9 @@ function profileData(id){
   loadFull(id);
   const full = fullCache[id] && fullCache[id].data;
   const raw = full ? { ...full, bond:sum.bond || bondMap(full) } : sum;
-  return { self:false, id, raw, st, loading:!full };
+  // 칭호·관계·소개·활동은 명부(가끔만 갱신)가 아니라 방금 읽은 학생 문서 것으로
+  const st2 = full ? { ...st, title:typeof full.title === "string" ? full.title : null, relations:Array.isArray(full.relations) ? full.relations.slice(0, REL_MAX) : [], bio:typeof full.bio === "string" ? full.bio : st.bio, task:full.task && full.task.id ? full.task : null } : st;
+  return { self:false, id, raw, st:st2, loading:!full };
 }
 function profileHtml(P){
   const { st, raw, self } = P, h = HOUSES[st.house] || HOUSES.pyra, c = clsOf(st);
@@ -143,7 +145,7 @@ function copyText(t, msg){
   const fb = () => { const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); ok(); } catch(e){ toast("복사하지 못했어요. 길게 눌러 직접 복사해 주세요."); } ta.remove(); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok).catch(fb); else fb();
 }
-function openProfile(id){ if (profileId !== id) pBioOpen = false; profileId = id; if (tutOn() && !me.tut.v.profile && id !== online.uid){ me.tut.v.profile = true; checkTut(); save(); renderMeta(); renderTabs(); } renderProfile(); const b = document.querySelector("#pmodal .pclose"); if (b) b.focus(); }
+function openProfile(id){ if (profileId !== id) pBioOpen = false; if (id && id !== online.uid && fullCache[id] && !fullCache[id].loading) fullCache[id].at = 0;   /* 열 때마다 새로 읽기 */ profileId = id; if (tutOn() && !me.tut.v.profile && id !== online.uid){ me.tut.v.profile = true; checkTut(); save(); renderMeta(); renderTabs(); } renderProfile(); const b = document.querySelector("#pmodal .pclose"); if (b) b.focus(); }
 function closeProfile(){ profileId = null; delAsk = null; pBioOpen = false; renderProfile(); }
 document.addEventListener("click", ev => {
   const box = ev.target.closest("#pmodal");
