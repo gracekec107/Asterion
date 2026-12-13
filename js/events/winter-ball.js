@@ -255,22 +255,29 @@ async function ballEat(tid){
 }
 
 /* ---- 랭킹과 보상 ---- */
-// 공동 순위: 같은 점수는 같은 순위 (1, 1, 1, 4 …). 1위가 다섯 팀이면 다섯 팀 모두 1위
+// 빽빽한 공동 순위: 같은 점수는 같은 순위이고, 다음 순위는 건너뛰지 않는다 (1, 1, 1, 1, 1, 2, 2, 3 …)
 function ballRankUp(L, f){ L.sort((a, b) => (b[f] || 0) - (a[f] || 0) || (a.at || 0) - (b.at || 0));
-  L.forEach((x, i) => { x.rank = i && Math.round(L[i - 1][f] || 0) === Math.round(x[f] || 0) ? L[i - 1].rank : i + 1; }); return L.filter(x => (x[f] || 0) > 0); }
+  L.forEach((x, i) => { x.rank = !i ? 1 : Math.round(L[i - 1][f] || 0) === Math.round(x[f] || 0) ? L[i - 1].rank : L[i - 1].rank + 1; }); return L.filter(x => (x[f] || 0) > 0); }
 function ballTopLoad(force){
   if (!online.db || (!force && Date.now() - ball.top.at < 60000)) return; ball.top.at = Date.now();
   ballCol("pairs").orderBy("total", "desc").limit(40).get().then(qs => { ball.top.pair = ballRankUp(qs.docs.map(d => ({ id:d.id, ...d.data() })), "total"); if (tab === "ball") render(); }).catch(e => console.warn("파트너 랭킹:", e && e.code));
   ballCol("p").orderBy("solo", "desc").limit(40).get().then(qs => { ball.top.solo = ballRankUp(qs.docs.map(d => ({ id:d.id, ...d.data() })).filter(x => !x.partner), "solo"); if (tab === "ball") render(); }).catch(e => console.warn("혼자 추기 랭킹:", e && e.code));
   if (ballEnded()) ballExactRank();
 }
-// 끝난 뒤 내 정확한 순위: 내 점수보다 높은 기록이 몇 개인지 센다 (목록에 다 안 들어와도 공동 순위를 놓치지 않게)
+// 끝난 뒤 내 정확한 순위: 내 점수보다 높은 '서로 다른 점수'가 몇 가지인지 센다 (+1이 내 순위, 빽빽한 공동 순위)
+// 높은 기록을 높은 점수부터 60개씩 읽다가, 서로 다른 점수가 10가지가 되면(=10위 밖) 멈춘다. 최대 300개까지
 function ballExactRank(){
   if (!online.db || ball.exactBusy) return; const B = myBall(); ball.exactBusy = true;
   const pair = !!B.partner, ref = pair ? ballRef(`pairs/${pairIdOf(online.uid, B.partner)}`) : ballRef(`p/${online.uid}`), f = pair ? "total" : "solo";
   ref.get().then(sn => { const sc = sn.exists ? Math.round(sn.data()[f] || 0) : 0;
       if (!sc) return { kind:pair ? "pair" : "solo", rank:0, score:0 };
-      return ballCol(pair ? "pairs" : "p").where(f, ">", sc).limit(10).get().then(qs => ({ kind:pair ? "pair" : "solo", rank:qs.docs.length >= 10 ? 0 : qs.docs.length + 1, score:sc })); })
+      const kind = pair ? "pair" : "solo", seen = new Set();
+      const page = (after, n) => { let q = ballCol(pair ? "pairs" : "p").where(f, ">", sc).orderBy(f, "desc"); if (after != null) q = q.startAfter(after); return q.limit(60).get().then(qs => {
+          const docs = qs.docs; for (const d of docs){ const v = Math.round(d.data()[f] || 0); if (v > sc && (pair || !d.data().partner)) seen.add(v); }
+          if (seen.size >= 10) return { kind, rank:0, score:sc };
+          if (docs.length < 60 || n >= 4) return { kind, rank:seen.size + 1, score:sc };
+          return page(docs[docs.length - 1], n + 1); }); };
+      return page(null, 0); })
     .then(r => { ball.exact = r; if (tab === "ball") render(); renderTabs(); })
     .catch(e => console.warn("내 무도회 순위:", e && e.code))
     .finally(() => { ball.exactBusy = false; });
