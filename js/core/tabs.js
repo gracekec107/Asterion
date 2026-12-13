@@ -43,7 +43,13 @@ document.addEventListener("compositionstart", () => { imeComposing = true; });
 document.addEventListener("compositionend", () => { imeComposing = false; if (imeRenderLater){ imeRenderLater = false; setTimeout(render, 0); } });
 function render(){
   try { if (online.db) raidHitsWatch(raidHitsWanted()); } catch(e){}
-  if ((tab === "roster" || tab === "contest") && typeof rosterLoad === "function") rosterLoad();   // 명부는 명부·대항전 탭을 열 때만 받아 온다
+  // 명부는 명부·대항전 탭에서만 받아 온다. 명부 탭은 다른 탭에서 들어올 때마다 새로 받고(같은 탭 안에서 화면만 다시 그릴 때는 그대로),
+  // 대항전 탭은 3분 안에 받아 둔 명부가 있으면 그대로 쓴다.
+  if (typeof rosterLoad === "function"){
+    if (tab === "roster" && render._lastTab !== "roster") rosterLoad(true);
+    else if (tab === "contest") rosterLoad();
+  }
+  render._lastTab = tab;
   renderMeta(); renderTabs();
   const v = $("#view");
   if (imeComposing && v && v.contains(document.activeElement)){ imeRenderLater = true; return; }
