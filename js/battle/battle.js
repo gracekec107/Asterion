@@ -390,6 +390,8 @@ function endBattle(win){
     }
   } else if (battle.kind === "awaken"){
     finishAwaken(win);
+  } else if (battle.kind === "escape"){
+    finishEscBoss(win);
   } else if (battle.kind === "tower"){
     finishTower(win);
   } else if (battle.kind === "lab"){

@@ -89,7 +89,7 @@ document.addEventListener("click", ev => {
   if (d.spell){ playerTurn(d.spell); return; }
   if (d.bf){ if (!battle || battle.over) return; if (d.bf === "yes") forfeitBattle(); else { battle.forfeitAsk = d.bf === "ask"; render(); } return; }
   if (b.id === "next-foe"){ continueTrial(); return; }
-  if (b.id === "leave"){ const k = battle.kind; battle = null; save(); tab = k === "trial" || k === "awaken" ? "room" : k === "raid" ? "raid" : k === "tower" ? "tower" : k === "lab" ? "lab" : "day"; render(); return; }
+  if (b.id === "leave"){ const k = battle.kind; battle = null; save(); tab = k === "trial" || k === "awaken" ? "room" : k === "raid" ? "raid" : k === "tower" ? "tower" : k === "escape" ? "escape" : k === "lab" ? "lab" : "day"; render(); return; }
   if (d.trial){ startTrial(); return; }
   if (d.awaken){ startAwaken(); return; }
 });
