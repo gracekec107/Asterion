@@ -379,6 +379,21 @@ function dormDrawWall(it){
       if (dz < -5.2 && Math.abs(du) < 2.6) return "#e0503a";                                                    // 리본
       const h = dhs(Math.round(du * 2), Math.round(dz * 2)); if (h > .9) return "#f2f4ff"; if (h > .82) return "#e05a5a";
       return r > 5.4 ? "#3f7a5a" : h > .4 ? "#5a9a6e" : "#4a8a60"; });
+  } else if (sh === "xm_star"){        // 성야제: 벽에 매단 겨울 별 장식
+    const cu = (u0 + u1) / 2, cz = F.z0 + 6;
+    dWallQuad(side, u0, u1, F.z0, F.z1, (u, z) => { const du = (u - cu) * 12, dz = z - cz;
+      if (Math.abs(du) < .5 && dz > 4.5) return "#c9a03a";                                                     // 매단 끈
+      const a = Math.atan2(dz, du), r = Math.hypot(du, dz), R = 2.4 + 2.6 * Math.pow(Math.abs(Math.cos(a * 2.5)), 3);
+      if (r > R + .6) return null; if (r > R - .5) return "#b8862a"; return r < 1.4 ? "#fffbe0" : du + dz < 0 ? "#ffe9a0" : "#f5c542"; });
+  } else if (sh === "xm_stocking"){    // 성야제: 양말 걸이 (양말 셋)
+    dLine(dW(side, u0, F.z1 - 1), dW(side, u1, F.z1 - 1), "#8a6a48");
+    const cols = [["#d9463c", "#b8342c"], ["#4f9a60", "#3c7a4a"], ["#e9e2d0", "#cfc5ae"]];
+    [.2, .5, .8].forEach((t, k) => { const cu = u0 + (u1 - u0) * t, [c1, c2] = cols[k];
+      dWallQuad(side, cu - .14, cu + .2, F.z0, F.z1 - 1, (u, z) => { const du = (u - cu) * 12, dz = z - F.z0;
+        if (dz > 11 && Math.abs(du) < 1.8) return "#ffffff";                                                     // 흰 테
+        if (dz > 4 && dz <= 11 && Math.abs(du) < 1.6) return (Math.round(dz) % 3 === 0) ? c2 : c1;              // 다리
+        if (dz <= 4 && du > -1.6 && du < 3.2 - dz * .2) return dz < 1 ? c2 : c1;                                 // 발
+        return null; }); });
   } else if (sh === "flag"){
     const cu = (u0 + u1) / 2;
     dWallQuad(side, u0 + .1, u1 - .1, F.z0, F.z1, (u, z) => { const du = Math.abs((u - cu) * 12); if (z < F.z0 + 2.5 && du > z - F.z0 - .5) return null;
@@ -545,6 +560,27 @@ function dormDrawFloor(it){
       lid.forEach((a, k) => dLine(a, lid[(k + 1) % 4], "#6f9fbf"));
       const st = rot ? [dP(x0 + .45, (y0 + y1) / 2, 17), dP(x0 + .45, (y0 + y1) / 2, 27)] : [dP((x0 + x1) / 2, y0 + .45, 17), dP((x0 + x1) / 2, y0 + .45, 27)]; dLine(st[0], st[1], "#6f9fbf");
       for (let k = 0; k < 6; k++){ const p = dP(x0 + dhs(k, 1) * (x1 - x0), y0 + dhs(1, k) * (y1 - y0), 18 + dhs(k, k) * 6); dpx(Math.round(p[0]), Math.round(p[1]), "#ffffff"); }
+      break; }
+    case "xm_tree": {                // 성야제: 작은 별 트리
+      dBox(cx - .24, cy - .24, 0, cx + .24, cy + .24, 5, "#b8443a", "#9a372f", "#7a2c25");
+      dBox(cx - .05, cy - .05, 5, cx + .05, cy + .05, 9, "#7a5a3a", "#6b4c30", "#5a4026");
+      const base = dP(cx, cy, 9), bx = Math.round(base[0]), by = Math.round(base[1]);
+      for (let j = 0; j < 28; j++){ const tier = j < 10 ? j : j < 19 ? j - 6 : j - 11, w = Math.floor(tier * .55) + 1;
+        for (let i = -w; i <= w; i++){ const y = by - 28 + j; dpx(bx + i, y, Math.abs(i) === w ? "#2c5a3a" : dhs(i, j) > .86 ? "#7fc08a" : i < 0 ? "#4f9a60" : "#3f8a52"); } }
+      const bulbs = ["#ffd56b", "#ff8a8a", "#9ee6ff", "#f2f4ff"];
+      for (let k = 0; k < 9; k++){ const j = 6 + Math.floor(dhs(k, 9) * 20), tier = j < 10 ? j : j < 19 ? j - 6 : j - 11, w = Math.floor(tier * .55); dpx(bx + Math.round((dhs(9, k) * 2 - 1) * w), by - 28 + j, bulbs[k % 4]); }
+      dctx.fillStyle = "rgba(255,230,150,0.18)"; dctx.beginPath(); dctx.arc(bx, by - 30, 6, 0, 7); dctx.fill();
+      [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [0, -2]].forEach(([a, b]) => dpx(bx + a, by - 30 + b, b === 0 && a === 0 ? "#fffbe0" : "#f5c542"));
+      break; }
+    case "xm_sled": {                // 성야제: 선물 썰매
+      const run = (a) => rot ? dLine(dP(x0 + a, y0 + .05, 1), dP(x0 + a, y1 + .05, 1), "#c9a03a") : dLine(dP(x0 + .05, y0 + a, 1), dP(x1 + .05, y0 + a, 1), "#c9a03a");
+      run(.2); run(.75);
+      dBox(cx - .36, cy - .28, 2, cx + .36, cy + .28, 7, "#c23a30", "#a32e26", "#86241e");
+      dBox(cx - .26, cy - .2, 7, cx - .02, cy + .02, 13, "#4f9a60", "#3c7a4a", "#2f6a3c");
+      dBox(cx + .02, cy - .18, 7, cx + .26, cy + .14, 11, "#f2f4ff", "#d8dcef", "#b9bfd8");
+      dBox(cx - .1, cy + .04, 7, cx + .14, cy + .24, 10, "#f5c542", "#d9a82a", "#b8862a");
+      const r1 = dP(cx - .14, cy - .09, 13); dpx(Math.round(r1[0]), Math.round(r1[1]), "#f5c542"); dpx(Math.round(r1[0]), Math.round(r1[1]) - 1, "#f5c542");
+      const r2 = dP(cx + .14, cy - .02, 11); dpx(Math.round(r2[0]), Math.round(r2[1]), "#d9463c");
       break; }
     case "trophy": {
       dBox(cx - .25, cy - .25, 0, cx + .25, cy + .25, 6, "#4a3d66", "#3b3052", "#2c2440");

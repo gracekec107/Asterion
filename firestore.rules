@@ -97,6 +97,37 @@ service cloud.firestore {
     // 다른 학생은 '★ 문서 만들기 + ★ 수 +1'을 같은 저장에서 할 때만 ★ 칸을 바꿀 수 있어요 (같은 방에 하루 하나).
     function starKeys() { return ['starMonth', 'starN', 'prevMonth', 'prevN', 'lastStar']; }
     // 결계 퍼즐 순위: 내 문서만, 숫자는 상식적인 범위로
+    // ── 성야제 (xmas/{이벤트 ID}) ──
+    // 진짜 성야제(xmas2026): 12/22 0시 ~ 12/27 0시(한국 시간)에만 장식을 걸고, 선물은 12/25 0시 전까지만 넣고 꺼내요.
+    // 선물 문서는 25일 0시가 지나야 다른 학생이 읽을 수 있어요 (그 전에는 나만). 테스트용(xmas2026test)은 언제나.
+    function xmOpen(eid) { return eid != 'xmas2026' || (request.time >= timestamp.value(1797865200000) && request.time < timestamp.value(1798297200000)); }
+    function xmGiftPut(eid) { return eid != 'xmas2026' || request.time < timestamp.value(1798124400000); }
+    function xmGiftShown(eid) { return eid != 'xmas2026' || request.time >= timestamp.value(1798124400000); }
+    function xmGiftOk() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['g', 'm', 'i', 'note', 'at'])
+        && (!('g' in d) || (d.g is int && d.g >= 100 && d.g <= 5000))
+        && (!('m' in d) || (d.m is map && d.m.size() == 1))
+        && (!('i' in d) || (d.i is map && d.i.size() == 1))
+        && d.get('note', '') is string && d.get('note', '').size() <= 80;
+    }
+    match /xmas/{eid} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+      match /tree/{uid} {
+        allow read: if signedIn();
+        allow create, update: if isMe(uid) && uid != 'staff' && xmOpen(eid)
+          && request.resource.data.o is list && request.resource.data.o.size() <= 15
+          && request.resource.data.name is string && request.resource.data.name.size() <= 40;
+        allow delete: if isAdmin();
+      }
+      match /gift/{uid} {
+        allow read: if isMe(uid) || isAdmin() || (signedIn() && xmGiftShown(eid));
+        allow create, update: if isMe(uid) && uid != 'staff' && xmOpen(eid) && xmGiftPut(eid) && xmGiftOk();
+        allow delete: if (isMe(uid) && xmOpen(eid) && xmGiftPut(eid)) || isAdmin();
+      }
+    }
+
     match /wards/{uid} {
       allow read: if signedIn();
       allow create, update: if isMe(uid) && uid != 'staff'
