@@ -9,7 +9,7 @@ const RAID_BOSSES = [
 ];
 const RAID_CLEAR_RW = { gold:1000, dust:15, item:{ elixir:2 }, pts:150 };
 const RAID_DAYS = 7; // 보스 한 마리가 머무는 기간(일)
-const RAID_HP_MULT = 5; // 레이드 공유 체력 배율 (예전 1배 → 5배)
+const RAID_HP_MULT = 25; // 레이드 공유 체력 배율 (예전 1배 → 5배 → 25배, 2026-12-26)
 const raid = { id:null, doc:null, hits:[], unsubs:[], prev:null, prevHits:[], loading:false, timer:null };
 function raidIdFor(t){ return "RW" + seasonId(t || Date.now()).slice(1); }
 function raidBossFor(t){ const wk = Math.floor((weekStart(t || Date.now()) + KST) / WEEK); return RAID_BOSSES[((wk % 4) + 4) % 4]; }
